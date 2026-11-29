@@ -29,42 +29,50 @@ function formatDate(value: string) {
 
 function HistoryItem({ file }: { file: AudioFile }) {
     return (
-        <li className="flex items-start gap-3 border border-border/60 bg-card px-3 py-3">
-            <RiFileMusicLine
-                className="mt-0.5 size-5 shrink-0 text-primary"
-                aria-hidden="true"
-            />
-            <div className="min-w-0 flex-1">
-                <p className="truncate text-sm">{file.originalFilename}</p>
-                <p className="mt-0.5 font-mono text-xs text-muted-foreground">
-                    {formatDate(file.createdAt)} ·{" "}
-                    {formatFileSize(file.sizeBytes)}
-                    {file.folder && ` · ${file.folder.name}`}
-                </p>
-                {file.tags.length > 0 && (
-                    <p className="mt-1 truncate font-mono text-xs text-muted-foreground">
-                        {file.tags.map((tag) => tag.name).join(", ")}
-                    </p>
-                )}
-                {file.resultAvailable && file.resultFilename && (
-                    <p className="mt-1 truncate font-mono text-xs text-muted-foreground">
-                        Результат: {file.resultFilename}
-                        {file.resultSizeBytes !== null &&
-                            ` · ${formatFileSize(file.resultSizeBytes)}`}
-                    </p>
-                )}
-                {file.status === "FAILED" && file.errorMessage && (
-                    <p className="mt-1 font-mono text-xs text-destructive">
-                        {file.errorMessage}
-                    </p>
-                )}
-            </div>
-            <Badge
-                variant={file.status === "FAILED" ? "destructive" : "secondary"}
-                className="shrink-0 font-normal tracking-normal normal-case"
+        <li>
+            <Link
+                to={`/recordings/${file.id}`}
+                state={{ fileName: file.originalFilename }}
+                className="flex items-start gap-3 border border-border/60 bg-card px-3 py-3 transition-colors hover:border-primary/50 hover:bg-muted/50"
             >
-                {statusLabels[file.status] ?? file.status}
-            </Badge>
+                <RiFileMusicLine
+                    className="mt-0.5 size-5 shrink-0 text-primary"
+                    aria-hidden="true"
+                />
+                <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm">{file.originalFilename}</p>
+                    <p className="mt-0.5 font-mono text-xs text-muted-foreground">
+                        {formatDate(file.createdAt)} ·{" "}
+                        {formatFileSize(file.sizeBytes)}
+                        {file.folder && ` · ${file.folder.name}`}
+                    </p>
+                    {file.tags.length > 0 && (
+                        <p className="mt-1 truncate font-mono text-xs text-muted-foreground">
+                            {file.tags.map((tag) => tag.name).join(", ")}
+                        </p>
+                    )}
+                    {file.resultAvailable && file.resultFilename && (
+                        <p className="mt-1 truncate font-mono text-xs text-muted-foreground">
+                            Результат: {file.resultFilename}
+                            {file.resultSizeBytes !== null &&
+                                ` · ${formatFileSize(file.resultSizeBytes)}`}
+                        </p>
+                    )}
+                    {file.status === "FAILED" && file.errorMessage && (
+                        <p className="mt-1 font-mono text-xs text-destructive">
+                            {file.errorMessage}
+                        </p>
+                    )}
+                </div>
+                <Badge
+                    variant={
+                        file.status === "FAILED" ? "destructive" : "secondary"
+                    }
+                    className="shrink-0 font-normal tracking-normal normal-case"
+                >
+                    {statusLabels[file.status] ?? file.status}
+                </Badge>
+            </Link>
         </li>
     )
 }

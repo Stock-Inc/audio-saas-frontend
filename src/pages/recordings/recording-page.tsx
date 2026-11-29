@@ -1,135 +1,185 @@
-import { Navigate, useParams } from "react-router"
+import { useEffect, useState } from "react"
+import { useLocation, useParams } from "react-router"
 
 import { Breadcrumbs } from "@/components/breadcrumbs"
 import { PageHeading } from "@/components/page-heading"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { useDemoLibrary } from "@/lib/demo-library-context"
-import { getFileBreadcrumbs } from "@/lib/file-path"
+import { Skeleton } from "@/components/ui/skeleton"
+import {
+    getAudioFiles,
+    getAudioTranscript,
+    type AudioTranscript,
+} from "@/lib/audio-files"
 
-const transcript = [
-    {
-        time: "00:12",
-        speaker: "Спикер 1",
-        text: "Сначала запустим загрузку аудио и расшифровку, а экспорт добавим в следующем обновлении.",
-    },
-    {
-        time: "00:28",
-        speaker: "Спикер 2",
-        text: "Согласен. Подготовлю обработку записей и распознавание спикеров.",
-    },
-]
-
-const resultCards = [
-    { title: "Кратко", text: "Команда согласовала запуск загрузки аудио и базовой расшифровки в первой версии." },
-    { title: "Решения", text: "Экспорт перенесли на следующую итерацию. Первая версия выйдет без внешних интеграций.", badge: "2 решения" },
-    { title: "Задачи", text: "Подготовить обработку записей и проверить точность разделения спикеров.", badge: "3 задачи" },
-]
-
-function TranscriptPanel() {
-    return (
-        <Card className="min-h-72 gap-2 border border-border/60 bg-card p-4 shadow-none ring-0">
-            <h2 className="font-serif text-base">Расшифровка и результаты ИИ</h2>
-            <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-                <div className="space-y-2">
-                    {transcript.map((line) => (
-                        <div
-                            key={line.time}
-                            className="font-mono text-sm leading-relaxed"
-                        >
-                            <p className="text-primary">
-                                {line.time} / {line.speaker}
-                            </p>
-                            <p className="mt-0.5 max-w-xs">{line.text}</p>
-                        </div>
-                    ))}
-                </div>
-                <Card className="h-fit gap-1 border-0 bg-muted/70 p-2.5 font-mono text-sm shadow-none ring-0">
-                    <h3>Сводка и решения</h3>
-                    <p>Сначала запустить загрузку и расшифровку. Экспорт добавим в следующем обновлении.</p>
-                    <p className="text-muted-foreground">Задача / подготовить обработку записей</p>
-                </Card>
-            </div>
-        </Card>
-    )
-}
-
-function ResultCards() {
-    return (
-        <div className="mt-3 grid gap-2 sm:grid-cols-3">
-            {resultCards.map((item) => (
-                <Card
-                    key={item.title}
-                    className="min-h-28 gap-1 border border-border/60 bg-card p-3 shadow-none ring-0"
-                >
-                    <div className="flex items-center justify-between gap-2">
-                        <h2 className="text-base">{item.title}</h2>
-                        {item.badge && (
-                            <Badge
-                                variant="secondary"
-                                className="bg-muted px-1.5 py-1 font-normal tracking-normal"
-                            >
-                                {item.badge}
-                            </Badge>
-                        )}
-                    </div>
-                    <p className="font-mono text-xs leading-relaxed text-muted-foreground">
-                        {item.text}
-                    </p>
-                </Card>
-            ))}
-        </div>
-    )
+function formatTime(seconds: number) {
+    if (!Number.isFinite(seconds) || seconds < 0) return "00:00"
+    const whole = Math.floor(seconds)
+    const hours = Math.floor(whole / 3600)
+    const minutes = Math.floor((whole % 3600) / 60)
+    const rest = whole % 60
+    return hours > 0
+        ? `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(rest).padStart(2, "0")}`
+        : `${String(minutes).padStart(2, "0")}:${String(rest).padStart(2, "0")}`
 }
 
 export function RecordingPage() {
     const { recordingId } = useParams()
-    const { folders, recordings } = useDemoLibrary()
-    const recording = recordings.find((item) => item.id === recordingId)
+    const location = useLocation()
+    const nameFromLink = (location.state as { fileName?: string } | null)
+        ?.fileName
+    const [fileInfo, setFileInfo] = useState<{
+        id: string
+        name: string
+    } | null>(null)
+    const [response, setResponse] = useState<{
+        id: string
+        transcript: AudioTranscript | null
+        error: string | null
+    } | null>(null)
+    const [version, setVersion] = useState(0)
 
-    if (!recording) {
-        return (
-            <Navigate
-                to="/recordings"
-                replace
-            />
-        )
-    }
+    useEffect(() => {
+        if (!recordingId || nameFromLink) return
+        const controller = new AbortController()
+        void getAudioFiles(controller.signal)
+            .then((files) => {
+                if (!controller.signal.aborted) {
+                    const file = files.find((item) => item.id === recordingId)
+                    if (file)
+                        setFileInfo({
+                            id: recordingId,
+                            name: file.originalFilename,
+                        })
+                }
+            })
+            .catch(() => undefined)
+        return () => controller.abort()
+    }, [recordingId, nameFromLink])
+
+    useEffect(() => {
+        if (!recordingId) return
+        const controller = new AbortController()
+        void getAudioTranscript(recordingId, controller.signal)
+            .then((result) => {
+                if (controller.signal.aborted) return
+                setResponse({
+                    id: recordingId,
+                    transcript: result,
+                    error: null,
+                })
+            })
+            .catch((cause: unknown) => {
+                if (controller.signal.aborted) return
+                setResponse({
+                    id: recordingId,
+                    transcript: null,
+                    error:
+                        cause instanceof Error
+                            ? cause.message
+                            : "Не удалось загрузить транскрипт",
+                })
+            })
+        return () => controller.abort()
+    }, [recordingId, version])
+
+    const title =
+        nameFromLink ??
+        (fileInfo?.id === recordingId ? fileInfo?.name : null) ??
+        "Результат записи"
+    const loading = response?.id !== recordingId
+    const error = loading ? null : response?.error
+    const transcript = loading ? null : response?.transcript
 
     return (
         <>
             <div className="mb-4">
                 <Breadcrumbs
-                    items={getFileBreadcrumbs(
-                        recording.folderId,
-                        recording.name,
-                        folders
-                    )}
+                    items={[
+                        { label: "Записи", to: "/recordings" },
+                        { label: title },
+                    ]}
                 />
             </div>
-            <PageHeading
-                title={recording.name}
-                action={
-                    <div className="flex gap-1.5">
-                        <Button
-                            variant="secondary"
-                            size="xs"
-                            className="normal-case tracking-normal"
+            <PageHeading title={title} />
+            <Card className="min-h-72 gap-3 border border-border/60 bg-card p-4 shadow-none ring-0">
+                <h2 className="font-serif text-base">
+                    Расшифровка и результаты ИИ
+                </h2>
+                {loading ? (
+                    <div
+                        className="space-y-4"
+                        role="status"
+                        aria-label="Загружаем транскрипт"
+                    >
+                        {[0, 1, 2].map((index) => (
+                            <div
+                                key={index}
+                                className="space-y-2"
+                                aria-hidden="true"
+                            >
+                                <Skeleton className="h-4 w-32" />
+                                <Skeleton className="h-4 w-3/4" />
+                            </div>
+                        ))}
+                    </div>
+                ) : error ? (
+                    <div className="space-y-3">
+                        <p
+                            role="alert"
+                            className="font-mono text-sm text-destructive"
                         >
-                            Экспорт
-                        </Button>
+                            {error}
+                        </p>
                         <Button
+                            type="button"
                             size="xs"
-                            className="normal-case tracking-normal"
+                            onClick={() => {
+                                setResponse(null)
+                                setVersion((current) => current + 1)
+                            }}
                         >
-                            Поделиться
+                            Повторить
                         </Button>
                     </div>
-                }
-            />
-            <TranscriptPanel />
-            <ResultCards />
+                ) : transcript?.segments.length === 0 ? (
+                    <p className="font-mono text-sm text-muted-foreground">
+                        В транскрипте пока нет реплик.
+                    </p>
+                ) : (
+                    <div className="space-y-3">
+                        {transcript?.segments.map((segment) => (
+                            <div
+                                key={`${segment.index}-${segment.id}`}
+                                className="font-mono text-sm leading-relaxed"
+                            >
+                                <p className="text-primary">
+                                    {formatTime(segment.start)} /{" "}
+                                    {segment.speaker || "Спикер"}
+                                </p>
+                                <p className="mt-0.5 whitespace-pre-wrap">
+                                    {segment.text}
+                                </p>
+                            </div>
+                        ))}
+                    </div>
+                )}
+            </Card>
+            {!loading && !error && (
+                <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                    {["Кратко", "Решения", "Задачи"].map((title) => (
+                        <Card
+                            key={title}
+                            className="min-h-28 gap-1 border border-border/60 bg-card p-3 shadow-none ring-0"
+                        >
+                            <h2 className="text-base">{title}</h2>
+                            <p className="font-mono text-xs text-muted-foreground">
+                                Пока нет данных.
+                            </p>
+                        </Card>
+                    ))}
+                </div>
+            )}
         </>
     )
 }

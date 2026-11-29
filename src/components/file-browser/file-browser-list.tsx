@@ -1,4 +1,5 @@
 import { RiFileMusicLine } from "@remixicon/react"
+import { Link } from "react-router"
 
 import type { FolderPathItem } from "@/components/file-browser/file-browser"
 import { FolderRow } from "@/components/file-browser/folder-row"
@@ -24,7 +25,9 @@ function AudioRow({
     currentFolderId: string | null
 }) {
     return (
-        <div
+        <Link
+            to={`/recordings/${file.id}`}
+            state={{ fileName: file.originalFilename }}
             draggable
             onDragStart={(event) =>
                 startItemDrag(event.dataTransfer, {
@@ -33,7 +36,7 @@ function AudioRow({
                     sourceFolderId: currentFolderId,
                 })
             }
-            className="flex cursor-grab items-center gap-3 border border-border/60 bg-card px-3 py-3 active:cursor-grabbing"
+            className="flex cursor-grab items-center gap-3 border border-border/60 bg-card px-3 py-3 transition-colors hover:border-primary/50 hover:bg-muted/50 active:cursor-grabbing"
         >
             <RiFileMusicLine
                 className="size-5 shrink-0 text-muted-foreground"
@@ -56,7 +59,7 @@ function AudioRow({
             >
                 {statusLabels[file.status] ?? file.status}
             </Badge>
-        </div>
+        </Link>
     )
 }
 

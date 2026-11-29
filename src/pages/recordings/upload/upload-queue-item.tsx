@@ -1,5 +1,6 @@
 import { RiCloseLine } from "@remixicon/react"
 import { useEffect } from "react"
+import { Link } from "react-router"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -73,7 +74,17 @@ export function UploadQueueItem({ item }: { item: QueuedAudioFile }) {
     return (
         <div className="flex items-center justify-between gap-4 px-1 py-2">
             <div className="min-w-0 font-mono text-xs">
-                <p className="truncate text-sm">{file.name}</p>
+                {serverId ? (
+                    <Link
+                        to={`/recordings/${serverId}`}
+                        state={{ fileName: file.name }}
+                        className="block truncate text-sm hover:text-primary hover:underline"
+                    >
+                        {file.name}
+                    </Link>
+                ) : (
+                    <p className="truncate text-sm">{file.name}</p>
+                )}
                 <p className="mt-0.5 text-muted-foreground">
                     {formatFileSize(file.size)}
                     {wavFile &&

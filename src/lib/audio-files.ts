@@ -28,6 +28,57 @@ export interface AudioFile {
     updatedAt: string
 }
 
+export interface TranscriptSegment {
+    index: number
+    id: number
+    speaker: string
+    start: number
+    end: number
+    text: string
+}
+
+export interface AudioTranscript {
+    segments: TranscriptSegment[]
+}
+
+export async function getAudioTranscript(
+    audioId: string,
+    signal?: AbortSignal
+): Promise<AudioTranscript> {
+    const backendUrl = import.meta.env.VITE_BACKEND_URL?.trim().replace(
+        /\/+$/,
+        ""
+    )
+    if (!backendUrl) throw new Error("Не задан адрес сервера")
+
+    const response = await fetch(
+        `${backendUrl}/api/v1/audio/${encodeURIComponent(audioId)}/transcript`,
+        {
+            credentials: "include",
+            headers: { Accept: "application/json" },
+            signal,
+        }
+    )
+    if (!response.ok) {
+        const messages: Record<number, string> = {
+            400: "Некорректный идентификатор файла",
+            401: "Для просмотра результата требуется авторизация",
+            404: "Файл недоступен",
+            409: "Транскрипт пока недоступен. Попробуйте позже.",
+        }
+        throw new Error(
+            messages[response.status] ??
+                `Не удалось загрузить транскрипт (HTTP ${response.status})`
+        )
+    }
+
+    const transcript = (await response.json()) as AudioTranscript
+    if (!transcript || !Array.isArray(transcript.segments)) {
+        throw new Error("Сервер вернул некорректный транскрипт")
+    }
+    return transcript
+}
+
 export async function getAudioFiles(
     signal?: AbortSignal,
     folderId?: string | null
