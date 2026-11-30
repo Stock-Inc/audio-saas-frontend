@@ -4,6 +4,7 @@ import type { DragEvent } from "react"
 import { Link, useNavigate } from "react-router"
 
 import type { FolderPathItem } from "@/components/file-browser/file-browser"
+import { DragHandle } from "@/components/file-browser/drag-handle"
 import { RenameFolderDialog } from "@/components/file-browser/rename-folder-dialog"
 import {
     AlertDialog,
@@ -26,7 +27,6 @@ import { deleteAudioFolder, type Folder } from "@/lib/audio-files"
 import {
     fileBrowserDragType,
     readDraggedItem,
-    startItemDrag,
     type DraggedItem,
 } from "@/lib/file-browser-drag"
 
@@ -94,42 +94,48 @@ export function FolderRow({
     return (
         <>
             <ContextMenu>
-                <ContextMenuTrigger
-                    draggable
-                    onDragStart={(event) =>
-                        startItemDrag(event.dataTransfer, {
-                            kind: "folder",
-                            id: folder.id,
-                            sourceFolderId: folder.parentId,
-                        })
-                    }
+                <div
                     onDragOver={handleDragOver}
                     onDragLeave={() => setDragOver(false)}
                     onDrop={handleDrop}
-                    render={
-                        <Link
-                            to={to}
-                            state={state}
-                            aria-label={`Открыть ${folder.name}`}
-                        />
-                    }
-                    className={`flex cursor-grab items-center gap-3 border border-border/60 bg-card px-3 py-3 transition-colors hover:border-primary/50 hover:bg-muted/50 active:cursor-grabbing ${dragOver ? "border-primary bg-primary/10" : ""}`}
+                    className={`flex items-center gap-1 border border-border/60 bg-card pr-3 pl-1 transition-colors hover:border-primary/50 hover:bg-muted/50 ${dragOver ? "border-primary bg-primary/10" : ""}`}
                 >
-                    <RiFolderLine
-                        className="size-5 shrink-0 text-primary"
-                        aria-hidden="true"
+                    <DragHandle
+                        name={folder.name}
+                        item={{
+                            kind: "folder",
+                            id: folder.id,
+                            sourceFolderId: folder.parentId,
+                        }}
                     />
-                    <span className="min-w-0 flex-1 truncate text-sm">
-                        {folder.name}
-                    </span>
-                    <span className="hidden font-mono text-xs text-muted-foreground sm:inline">
-                        Папка
-                    </span>
-                    <RiArrowRightSLine
-                        className="size-4 shrink-0 text-muted-foreground"
-                        aria-hidden="true"
-                    />
-                </ContextMenuTrigger>
+                    <ContextMenuTrigger
+                        draggable={false}
+                        render={
+                            <Link
+                                to={to}
+                                state={state}
+                                draggable={false}
+                                aria-label={`Открыть ${folder.name}`}
+                            />
+                        }
+                        className="flex min-w-0 flex-1 items-center gap-3 py-3"
+                    >
+                        <RiFolderLine
+                            className="size-5 shrink-0 text-primary"
+                            aria-hidden="true"
+                        />
+                        <span className="min-w-0 flex-1 truncate text-sm">
+                            {folder.name}
+                        </span>
+                        <span className="hidden font-mono text-xs text-muted-foreground sm:inline">
+                            Папка
+                        </span>
+                        <RiArrowRightSLine
+                            className="size-4 shrink-0 text-muted-foreground"
+                            aria-hidden="true"
+                        />
+                    </ContextMenuTrigger>
+                </div>
                 <ContextMenuContent>
                     <ContextMenuItem onClick={() => navigate(to, { state })}>
                         Открыть

@@ -8,9 +8,16 @@ function SectionTitleSkeleton({ title }: { title: string }) {
     )
 }
 
-function FolderRowSkeleton({ index }: { index: number }) {
+function FolderRowSkeleton({
+    index,
+    withHandle = true,
+}: {
+    index: number
+    withHandle?: boolean
+}) {
     return (
         <div className="flex items-center gap-3 border border-border/60 bg-card px-3 py-3">
+            {withHandle && <Skeleton className="size-5 shrink-0 rounded-sm" />}
             <Skeleton className="size-5 shrink-0 rounded-sm" />
             <Skeleton
                 className={`h-5 flex-1 rounded-sm ${index === 1 ? "max-w-[35%]" : "max-w-[55%]"}`}
@@ -24,6 +31,7 @@ function FolderRowSkeleton({ index }: { index: number }) {
 function AudioRowSkeleton({ index }: { index: number }) {
     return (
         <div className="flex items-center gap-3 border border-border/60 bg-card px-3 py-3">
+            <Skeleton className="size-5 shrink-0 rounded-sm" />
             <Skeleton className="size-5 shrink-0 rounded-sm" />
             <div className="min-w-0 flex-1 space-y-0">
                 <Skeleton
@@ -54,7 +62,12 @@ export function FileBrowserSkeleton({
                 <section>
                     <SectionTitleSkeleton title="Папки" />
                     <div className="space-y-1.5">
-                        {hasParentFolder && <FolderRowSkeleton index={0} />}
+                        {hasParentFolder && (
+                            <FolderRowSkeleton
+                                index={0}
+                                withHandle={false}
+                            />
+                        )}
                         <FolderRowSkeleton index={0} />
                         <FolderRowSkeleton index={1} />
                     </div>

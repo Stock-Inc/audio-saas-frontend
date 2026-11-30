@@ -2,11 +2,12 @@ import { RiFileMusicLine } from "@remixicon/react"
 import { Link } from "react-router"
 
 import type { FolderPathItem } from "@/components/file-browser/file-browser"
+import { DragHandle } from "@/components/file-browser/drag-handle"
 import { FolderRow } from "@/components/file-browser/folder-row"
 import { ParentFolderRow } from "@/components/file-browser/parent-folder-row"
 import { Badge } from "@/components/ui/badge"
 import type { AudioFile, Folder } from "@/lib/audio-files"
-import { startItemDrag, type DraggedItem } from "@/lib/file-browser-drag"
+import type { DraggedItem } from "@/lib/file-browser-drag"
 import { formatFileSize } from "@/lib/format-file-size"
 
 const statusLabels: Record<AudioFile["status"], string> = {
@@ -25,41 +26,46 @@ function AudioRow({
     currentFolderId: string | null
 }) {
     return (
-        <Link
-            to={`/recordings/${file.id}`}
-            state={{ fileName: file.originalFilename }}
-            draggable
-            onDragStart={(event) =>
-                startItemDrag(event.dataTransfer, {
+        <div className="flex items-center gap-1 border border-border/60 bg-card pr-3 pl-1 transition-colors hover:border-primary/50 hover:bg-muted/50">
+            <DragHandle
+                name={file.originalFilename}
+                item={{
                     kind: "audio",
                     id: file.id,
                     sourceFolderId: currentFolderId,
-                })
-            }
-            className="flex cursor-grab items-center gap-3 border border-border/60 bg-card px-3 py-3 transition-colors hover:border-primary/50 hover:bg-muted/50 active:cursor-grabbing"
-        >
-            <RiFileMusicLine
-                className="size-5 shrink-0 text-muted-foreground"
-                aria-hidden="true"
+                }}
             />
-            <div className="min-w-0 flex-1">
-                <p className="truncate text-sm">{file.originalFilename}</p>
-                <p className="font-mono text-xs text-muted-foreground">
-                    {formatFileSize(file.sizeBytes)}
-                </p>
-                {file.status === "FAILED" && file.errorMessage && (
-                    <p className="font-mono text-xs text-destructive">
-                        {file.errorMessage}
-                    </p>
-                )}
-            </div>
-            <Badge
-                variant={file.status === "FAILED" ? "destructive" : "secondary"}
-                className="shrink-0 font-normal tracking-normal normal-case"
+            <Link
+                to={`/recordings/${file.id}`}
+                state={{ fileName: file.originalFilename }}
+                draggable={false}
+                className="flex min-w-0 flex-1 items-center gap-3 py-3"
             >
-                {statusLabels[file.status] ?? file.status}
-            </Badge>
-        </Link>
+                <RiFileMusicLine
+                    className="size-5 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                />
+                <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm">{file.originalFilename}</p>
+                    <p className="font-mono text-xs text-muted-foreground">
+                        {formatFileSize(file.sizeBytes)}
+                    </p>
+                    {file.status === "FAILED" && file.errorMessage && (
+                        <p className="font-mono text-xs text-destructive">
+                            {file.errorMessage}
+                        </p>
+                    )}
+                </div>
+                <Badge
+                    variant={
+                        file.status === "FAILED" ? "destructive" : "secondary"
+                    }
+                    className="shrink-0 font-normal tracking-normal normal-case"
+                >
+                    {statusLabels[file.status] ?? file.status}
+                </Badge>
+            </Link>
+        </div>
     )
 }
 
