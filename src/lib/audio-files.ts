@@ -11,6 +11,7 @@ export type Tag = { id: string; name: string }
 
 export interface AudioFile {
     id: string
+    title?: string | null
     requestId: string
     recordId: string
     processingJobId: string | null
@@ -26,6 +27,10 @@ export interface AudioFile {
     resultSizeBytes: number | null
     createdAt: string
     updatedAt: string
+}
+
+export function getAudioDisplayName(file: AudioFile): string {
+    return file.title?.trim() || file.originalFilename
 }
 
 export interface TranscriptSegment {
@@ -210,6 +215,38 @@ export async function renameAudioFolder(
     if (!response.ok) {
         throw new Error(
             `Не удалось переименовать папку (HTTP ${response.status})`
+        )
+    }
+}
+
+export async function renameAudioFile(
+    audioId: string,
+    title: string
+): Promise<void> {
+    const backendUrl = import.meta.env.VITE_BACKEND_URL?.trim().replace(
+        /\/+$/,
+        ""
+    )
+    if (!backendUrl) throw new Error("Не задан адрес сервера")
+
+    const response = await fetch(
+        `${backendUrl}/api/v1/audio/${encodeURIComponent(audioId)}`,
+        {
+            method: "PATCH",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ title }),
+        }
+    )
+    if (!response.ok) {
+        const messages: Record<number, string> = {
+            400: "Некорректный идентификатор или название файла",
+            401: "Для переименования требуется авторизация",
+            404: "Файл недоступен",
+        }
+        throw new Error(
+            messages[response.status] ??
+                `Не удалось переименовать файл (HTTP ${response.status})`
         )
     }
 }

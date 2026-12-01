@@ -136,6 +136,13 @@ export function FileBrowser({ folderId = null }: { folderId?: string | null }) {
                     path={path}
                     parentFolderId={parentFolderId}
                     onChanged={retry}
+                    onRenameAudio={(id, title) =>
+                        setFiles((current) =>
+                            current.map((file) =>
+                                file.id === id ? { ...file, title } : file
+                            )
+                        )
+                    }
                     currentFolderId={folderId}
                     onMove={moveItem}
                 />

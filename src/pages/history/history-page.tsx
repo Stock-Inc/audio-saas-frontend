@@ -5,7 +5,11 @@ import { Link } from "react-router"
 import { PageHeading } from "@/components/page-heading"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { getAudioFiles, type AudioFile } from "@/lib/audio-files"
+import {
+    getAudioDisplayName,
+    getAudioFiles,
+    type AudioFile,
+} from "@/lib/audio-files"
 import { formatFileSize } from "@/lib/format-file-size"
 import type { AudioStatus } from "@/lib/upload-audio"
 
@@ -32,7 +36,7 @@ function HistoryItem({ file }: { file: AudioFile }) {
         <li>
             <Link
                 to={`/recordings/${file.id}`}
-                state={{ fileName: file.originalFilename }}
+                state={{ fileName: getAudioDisplayName(file) }}
                 className="flex items-start gap-3 border border-border/60 bg-card px-3 py-3 transition-colors hover:border-primary/50 hover:bg-muted/50"
             >
                 <RiFileMusicLine
@@ -40,7 +44,9 @@ function HistoryItem({ file }: { file: AudioFile }) {
                     aria-hidden="true"
                 />
                 <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm">{file.originalFilename}</p>
+                    <p className="truncate text-sm">
+                        {getAudioDisplayName(file)}
+                    </p>
                     <p className="mt-0.5 font-mono text-xs text-muted-foreground">
                         {formatDate(file.createdAt)} ·{" "}
                         {formatFileSize(file.sizeBytes)}

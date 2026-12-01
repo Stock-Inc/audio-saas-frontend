@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
+    getAudioDisplayName,
     getAudioFiles,
     getAudioTranscript,
     type AudioTranscript,
@@ -49,7 +50,7 @@ export function RecordingPage() {
                     if (file)
                         setFileInfo({
                             id: recordingId,
-                            name: file.originalFilename,
+                            name: getAudioDisplayName(file),
                         })
                 }
             })
