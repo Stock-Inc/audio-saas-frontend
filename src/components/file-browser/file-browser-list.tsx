@@ -7,7 +7,17 @@ import { DragHandle } from "@/components/file-browser/drag-handle"
 import { FolderRow } from "@/components/file-browser/folder-row"
 import { ParentFolderRow } from "@/components/file-browser/parent-folder-row"
 import { RenameAudioDialog } from "@/components/file-browser/rename-audio-dialog"
+import {
+    AlertDialog,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import {
     ContextMenu,
     ContextMenuContent,
@@ -17,6 +27,7 @@ import {
 } from "@/components/ui/context-menu"
 import {
     getAudioDisplayName,
+    trashAudioFile,
     type AudioFile,
     type Folder,
 } from "@/lib/audio-files"
@@ -35,16 +46,40 @@ function AudioRow({
     file,
     currentFolderId,
     onRenamed,
+    onDeleted,
 }: {
     file: AudioFile
     currentFolderId: string | null
     onRenamed: (id: string, title: string) => void
+    onDeleted: (id: string) => void
 }) {
     const navigate = useNavigate()
     const [renameOpen, setRenameOpen] = useState(false)
+    const [deleteOpen, setDeleteOpen] = useState(false)
+    const [deleting, setDeleting] = useState(false)
+    const [deleteError, setDeleteError] = useState<string | null>(null)
     const name = getAudioDisplayName(file)
     const to = `/recordings/${file.id}`
     const state = { fileName: name }
+
+    async function handleDelete() {
+        if (deleting) return
+        setDeleting(true)
+        setDeleteError(null)
+        try {
+            await trashAudioFile(file.id)
+            setDeleteOpen(false)
+            onDeleted(file.id)
+        } catch (cause) {
+            setDeleteError(
+                cause instanceof Error
+                    ? cause.message
+                    : "Не удалось переместить файл в корзину"
+            )
+        } finally {
+            setDeleting(false)
+        }
+    }
 
     return (
         <>
@@ -107,7 +142,7 @@ function AudioRow({
                     <ContextMenuSeparator />
                     <ContextMenuItem
                         variant="destructive"
-                        disabled
+                        onClick={() => setDeleteOpen(true)}
                     >
                         Удалить
                     </ContextMenuItem>
@@ -120,6 +155,47 @@ function AudioRow({
                     onRenamed={(title) => onRenamed(file.id, title)}
                 />
             )}
+            <AlertDialog
+                open={deleteOpen}
+                onOpenChange={(open) => {
+                    if (deleting) return
+                    setDeleteOpen(open)
+                    if (!open) setDeleteError(null)
+                }}
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>
+                            Переместить файл "{name}" в корзину?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Файл можно восстановить из корзины в течение 30
+                            дней.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    {deleteError && (
+                        <p
+                            role="alert"
+                            className="font-mono text-xs text-destructive"
+                        >
+                            {deleteError}
+                        </p>
+                    )}
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={deleting}>
+                            Отмена
+                        </AlertDialogCancel>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            disabled={deleting}
+                            onClick={() => void handleDelete()}
+                        >
+                            {deleting ? "Перемещаем..." : "В корзину"}
+                        </Button>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </>
     )
 }
@@ -131,6 +207,7 @@ export function FileBrowserList({
     parentFolderId,
     onChanged,
     onRenameAudio,
+    onDeleteAudio,
     currentFolderId,
     onMove,
 }: {
@@ -140,6 +217,7 @@ export function FileBrowserList({
     parentFolderId: string | null | undefined
     onChanged: () => void
     onRenameAudio: (id: string, title: string) => void
+    onDeleteAudio: (id: string) => void
     currentFolderId: string | null
     onMove: (item: DraggedItem, targetFolderId: string | null) => Promise<void>
 }) {
@@ -200,6 +278,7 @@ export function FileBrowserList({
                                 file={file}
                                 currentFolderId={currentFolderId}
                                 onRenamed={onRenameAudio}
+                                onDeleted={onDeleteAudio}
                             />
                         ))}
                     </div>

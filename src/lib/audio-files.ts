@@ -29,6 +29,86 @@ export interface AudioFile {
     updatedAt: string
 }
 
+export interface TrashedAudioFile {
+    audio: AudioFile
+    deletedAt: string
+    expiresAt: string
+}
+
+export async function getTrashedAudioFiles(
+    signal?: AbortSignal
+): Promise<TrashedAudioFile[]> {
+    const backendUrl = import.meta.env.VITE_BACKEND_URL?.trim().replace(
+        /\/+$/,
+        ""
+    )
+    if (!backendUrl) throw new Error("Не задан адрес сервера")
+
+    const response = await fetch(`${backendUrl}/api/v1/audio/trash`, {
+        credentials: "include",
+        headers: { Accept: "application/json" },
+        signal,
+    })
+    if (!response.ok) {
+        throw new Error(
+            `Не удалось загрузить корзину (HTTP ${response.status})`
+        )
+    }
+    const entries = (await response.json()) as TrashedAudioFile[]
+    if (!Array.isArray(entries)) {
+        throw new Error("Сервер вернул некорректный список файлов в корзине")
+    }
+    return entries
+}
+
+export async function trashAudioFile(audioId: string): Promise<void> {
+    const backendUrl = import.meta.env.VITE_BACKEND_URL?.trim().replace(
+        /\/+$/,
+        ""
+    )
+    if (!backendUrl) throw new Error("Не задан адрес сервера")
+
+    const response = await fetch(
+        `${backendUrl}/api/v1/audio/${encodeURIComponent(audioId)}`,
+        { method: "DELETE", credentials: "include" }
+    )
+    if (response.status !== 204) {
+        const messages: Record<number, string> = {
+            400: "Некорректный идентификатор файла",
+            401: "Для удаления требуется авторизация",
+            404: "Файл недоступен",
+        }
+        throw new Error(
+            messages[response.status] ??
+                `Не удалось переместить файл в корзину (HTTP ${response.status})`
+        )
+    }
+}
+
+export async function restoreAudioFile(audioId: string): Promise<void> {
+    const backendUrl = import.meta.env.VITE_BACKEND_URL?.trim().replace(
+        /\/+$/,
+        ""
+    )
+    if (!backendUrl) throw new Error("Не задан адрес сервера")
+
+    const response = await fetch(
+        `${backendUrl}/api/v1/audio/${encodeURIComponent(audioId)}/restore`,
+        { method: "POST", credentials: "include" }
+    )
+    if (!response.ok) {
+        const messages: Record<number, string> = {
+            400: "Некорректный идентификатор файла",
+            401: "Для восстановления требуется авторизация",
+            404: "Файл недоступен в корзине",
+        }
+        throw new Error(
+            messages[response.status] ??
+                `Не удалось восстановить файл (HTTP ${response.status})`
+        )
+    }
+}
+
 export function getAudioDisplayName(file: AudioFile): string {
     return file.title?.trim() || file.originalFilename
 }

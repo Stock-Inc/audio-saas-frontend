@@ -143,6 +143,11 @@ export function FileBrowser({ folderId = null }: { folderId?: string | null }) {
                             )
                         )
                     }
+                    onDeleteAudio={(id) =>
+                        setFiles((current) =>
+                            current.filter((file) => file.id !== id)
+                        )
+                    }
                     currentFolderId={folderId}
                     onMove={moveItem}
                 />

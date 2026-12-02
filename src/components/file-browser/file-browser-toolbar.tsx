@@ -1,9 +1,10 @@
-import { RiArrowRightSLine } from "@remixicon/react"
+import { RiArrowRightSLine, RiDeleteBinLine } from "@remixicon/react"
 import { useState, type DragEvent } from "react"
 import { Link } from "react-router"
 
 import { CreateFolderDialog } from "@/components/file-browser/create-folder-dialog"
 import type { FolderPathItem } from "@/components/file-browser/file-browser"
+import { buttonVariants } from "@/components/ui/button"
 import {
     fileBrowserDragType,
     readDraggedItem,
@@ -105,10 +106,26 @@ export function FileBrowserToolbar({
                     </span>
                 ))}
             </nav>
-            <CreateFolderDialog
-                parentId={folderId}
-                onCreated={onCreated}
-            />
+            <div className="flex items-center gap-2">
+                <Link
+                    to="/recordings/trash"
+                    className={buttonVariants({
+                        variant: "outline",
+                        size: "xs",
+                        className: "tracking-normal normal-case",
+                    })}
+                >
+                    <RiDeleteBinLine
+                        className="size-4"
+                        aria-hidden="true"
+                    />
+                    Корзина
+                </Link>
+                <CreateFolderDialog
+                    parentId={folderId}
+                    onCreated={onCreated}
+                />
+            </div>
         </div>
     )
 }
