@@ -1,33 +1,12 @@
 import { RiFileMusicLine } from "@remixicon/react"
-import { useState } from "react"
-import { Link, useNavigate } from "react-router"
-
 import type { FolderPathItem } from "@/components/file-browser/file-browser"
+import { AudioFileMenu } from "@/components/file-browser/audio-file-menu"
 import { DragHandle } from "@/components/file-browser/drag-handle"
 import { FolderRow } from "@/components/file-browser/folder-row"
 import { ParentFolderRow } from "@/components/file-browser/parent-folder-row"
-import { RenameAudioDialog } from "@/components/file-browser/rename-audio-dialog"
-import {
-    AlertDialog,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import {
-    ContextMenu,
-    ContextMenuContent,
-    ContextMenuItem,
-    ContextMenuSeparator,
-    ContextMenuTrigger,
-} from "@/components/ui/context-menu"
 import {
     getAudioDisplayName,
-    trashAudioFile,
     type AudioFile,
     type Folder,
 } from "@/lib/audio-files"
@@ -55,154 +34,53 @@ export function AudioRow({
     onDeleted: (id: string) => void
     showDragHandle?: boolean
 }) {
-    const navigate = useNavigate()
-    const [renameOpen, setRenameOpen] = useState(false)
-    const [deleteOpen, setDeleteOpen] = useState(false)
-    const [deleting, setDeleting] = useState(false)
-    const [deleteError, setDeleteError] = useState<string | null>(null)
     const name = getAudioDisplayName(file)
-    const to = `/recordings/${file.id}`
-    const state = { fileName: name }
-
-    async function handleDelete() {
-        if (deleting) return
-        setDeleting(true)
-        setDeleteError(null)
-        try {
-            await trashAudioFile(file.id)
-            setDeleteOpen(false)
-            onDeleted(file.id)
-        } catch (cause) {
-            setDeleteError(
-                cause instanceof Error
-                    ? cause.message
-                    : "Не удалось переместить файл в корзину"
-            )
-        } finally {
-            setDeleting(false)
-        }
-    }
 
     return (
-        <>
-            <ContextMenu>
-                <div
-                    className={`flex items-center gap-1 border border-border/60 bg-card pr-3 transition-colors hover:border-primary/50 hover:bg-muted/50 ${showDragHandle ? "pl-1" : "pl-3"}`}
-                >
-                    {showDragHandle && (
-                        <DragHandle
-                            name={name}
-                            item={{
-                                kind: "audio",
-                                id: file.id,
-                                sourceFolderId: currentFolderId,
-                            }}
-                        />
-                    )}
-                    <ContextMenuTrigger
-                        render={
-                            <Link
-                                to={to}
-                                state={state}
-                                draggable={false}
-                                aria-label={`Открыть ${name}`}
-                            />
-                        }
-                        draggable={false}
-                        className="flex min-w-0 flex-1 items-center gap-3 py-3"
-                    >
-                        <RiFileMusicLine
-                            className="size-5 shrink-0 text-muted-foreground"
-                            aria-hidden="true"
-                        />
-                        <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm">{name}</p>
-                            <p className="font-mono text-xs text-muted-foreground">
-                                {formatFileSize(file.sizeBytes)}
-                            </p>
-                            {file.status === "FAILED" && file.errorMessage && (
-                                <p className="font-mono text-xs text-destructive">
-                                    {file.errorMessage}
-                                </p>
-                            )}
-                        </div>
-                        <Badge
-                            variant={
-                                file.status === "FAILED"
-                                    ? "destructive"
-                                    : "secondary"
-                            }
-                            className="shrink-0 font-normal tracking-normal normal-case"
-                        >
-                            {statusLabels[file.status] ?? file.status}
-                        </Badge>
-                    </ContextMenuTrigger>
-                </div>
-                <ContextMenuContent>
-                    <ContextMenuItem onClick={() => navigate(to, { state })}>
-                        Открыть
-                    </ContextMenuItem>
-                    <ContextMenuItem onClick={() => setRenameOpen(true)}>
-                        Переименовать
-                    </ContextMenuItem>
-                    <ContextMenuSeparator />
-                    <ContextMenuItem
-                        variant="destructive"
-                        onClick={() => setDeleteOpen(true)}
-                    >
-                        Удалить
-                    </ContextMenuItem>
-                </ContextMenuContent>
-            </ContextMenu>
-            {renameOpen && (
-                <RenameAudioDialog
-                    file={file}
-                    onClose={() => setRenameOpen(false)}
-                    onRenamed={(title) => onRenamed(file.id, title)}
+        <div
+            className={`flex items-center gap-1 border border-border/60 bg-card pr-3 transition-colors hover:border-primary/50 hover:bg-muted/50 ${showDragHandle ? "pl-1" : "pl-3"}`}
+        >
+            {showDragHandle && (
+                <DragHandle
+                    name={name}
+                    item={{
+                        kind: "audio",
+                        id: file.id,
+                        sourceFolderId: currentFolderId,
+                    }}
                 />
             )}
-            <AlertDialog
-                open={deleteOpen}
-                onOpenChange={(open) => {
-                    if (deleting) return
-                    setDeleteOpen(open)
-                    if (!open) setDeleteError(null)
-                }}
+            <AudioFileMenu
+                file={file}
+                className="flex min-w-0 flex-1 items-center gap-3 py-3"
+                onRenamed={onRenamed}
+                onDeleted={onDeleted}
             >
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            Переместить файл "{name}" в корзину?
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            Файл можно восстановить из корзины в течение 30
-                            дней.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    {deleteError && (
-                        <p
-                            role="alert"
-                            className="font-mono text-xs text-destructive"
-                        >
-                            {deleteError}
+                <RiFileMusicLine
+                    className="size-5 shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                />
+                <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm">{name}</p>
+                    <p className="font-mono text-xs text-muted-foreground">
+                        {formatFileSize(file.sizeBytes)}
+                    </p>
+                    {file.status === "FAILED" && file.errorMessage && (
+                        <p className="font-mono text-xs text-destructive">
+                            {file.errorMessage}
                         </p>
                     )}
-                    <AlertDialogFooter>
-                        <AlertDialogCancel disabled={deleting}>
-                            Отмена
-                        </AlertDialogCancel>
-                        <Button
-                            type="button"
-                            variant="destructive"
-                            disabled={deleting}
-                            onClick={() => void handleDelete()}
-                        >
-                            {deleting ? "Перемещаем..." : "В корзину"}
-                        </Button>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-        </>
+                </div>
+                <Badge
+                    variant={
+                        file.status === "FAILED" ? "destructive" : "secondary"
+                    }
+                    className="shrink-0 font-normal tracking-normal normal-case"
+                >
+                    {statusLabels[file.status] ?? file.status}
+                </Badge>
+            </AudioFileMenu>
+        </div>
     )
 }
 

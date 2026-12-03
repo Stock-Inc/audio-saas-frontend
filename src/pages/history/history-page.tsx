@@ -2,6 +2,7 @@ import { RiFileMusicLine } from "@remixicon/react"
 import { useEffect, useState } from "react"
 import { Link } from "react-router"
 
+import { AudioFileMenu } from "@/components/file-browser/audio-file-menu"
 import { PageHeading } from "@/components/page-heading"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -31,12 +32,21 @@ function formatDate(value: string) {
           }).format(date)
 }
 
-function HistoryItem({ file }: { file: AudioFile }) {
+function HistoryItem({
+    file,
+    onRenamed,
+    onDeleted,
+}: {
+    file: AudioFile
+    onRenamed: (id: string, title: string) => void
+    onDeleted: (id: string) => void
+}) {
     return (
         <li>
-            <Link
-                to={`/recordings/${file.id}`}
-                state={{ fileName: getAudioDisplayName(file) }}
+            <AudioFileMenu
+                file={file}
+                onRenamed={onRenamed}
+                onDeleted={onDeleted}
                 className="flex items-start gap-3 border border-border/60 bg-card px-3 py-3 transition-colors hover:border-primary/50 hover:bg-muted/50"
             >
                 <RiFileMusicLine
@@ -78,7 +88,7 @@ function HistoryItem({ file }: { file: AudioFile }) {
                 >
                     {statusLabels[file.status] ?? file.status}
                 </Badge>
-            </Link>
+            </AudioFileMenu>
         </li>
     )
 }
@@ -189,6 +199,20 @@ export function HistoryPage() {
                             <HistoryItem
                                 key={file.id}
                                 file={file}
+                                onRenamed={(id, title) =>
+                                    setFiles((current) =>
+                                        current.map((item) =>
+                                            item.id === id
+                                                ? { ...item, title }
+                                                : item
+                                        )
+                                    )
+                                }
+                                onDeleted={(id) =>
+                                    setFiles((current) =>
+                                        current.filter((item) => item.id !== id)
+                                    )
+                                }
                             />
                         ))}
                     </ul>
