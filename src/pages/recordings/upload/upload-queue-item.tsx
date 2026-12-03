@@ -1,4 +1,4 @@
-import { RiCloseLine, RiRestartLine } from "@remixicon/react"
+import { RiCloseLine, RiLoader4Line, RiRestartLine } from "@remixicon/react"
 import { useEffect } from "react"
 import { Link } from "react-router"
 
@@ -28,6 +28,11 @@ export function UploadQueueItem({ item }: { item: QueuedAudioFile }) {
         )
     )
     const canRetry = status === "error" || serverStatus === "FAILED"
+    const active = status === "converting" || status === "uploading"
+    const serverActive =
+        status === "uploaded" &&
+        serverStatus !== "COMPLETED" &&
+        serverStatus !== "FAILED"
 
     useEffect(() => {
         if (
@@ -92,18 +97,25 @@ export function UploadQueueItem({ item }: { item: QueuedAudioFile }) {
     }[serverStatus ?? "RECEIVED"]
 
     return (
-        <div className="flex items-center justify-between gap-4 px-1 py-2">
+        <div
+            aria-busy={active || serverActive}
+            className="flex items-center justify-between gap-4 px-1 py-2"
+        >
             <div className="min-w-0 font-mono text-xs">
                 {serverId ? (
                     <Link
                         to={`/recordings/${serverId}`}
                         state={{ fileName: file.name }}
-                        className="block truncate text-sm hover:text-primary hover:underline"
+                        className={`block truncate text-sm hover:text-primary hover:underline ${active ? "text-primary motion-safe:animate-pulse" : ""}`}
                     >
                         {file.name}
                     </Link>
                 ) : (
-                    <p className="truncate text-sm">{file.name}</p>
+                    <p
+                        className={`truncate text-sm ${active ? "text-primary motion-safe:animate-pulse" : ""}`}
+                    >
+                        {file.name}
+                    </p>
                 )}
                 <p className="mt-0.5 text-muted-foreground">
                     {formatFileSize(file.size)}
@@ -112,7 +124,7 @@ export function UploadQueueItem({ item }: { item: QueuedAudioFile }) {
                 </p>
                 {serverStatus && (
                     <p
-                        className="mt-1 text-muted-foreground"
+                        className={`${serverActive && "animate-pulse"} mt-1 text-muted-foreground`}
                         role="status"
                     >
                         {statusMessage}
@@ -136,6 +148,12 @@ export function UploadQueueItem({ item }: { item: QueuedAudioFile }) {
                 )}
             </div>
             <div className="flex shrink-0 items-center gap-2">
+                {active && (
+                    <RiLoader4Line
+                        className="size-4 text-primary motion-safe:animate-spin"
+                        aria-hidden="true"
+                    />
+                )}
                 <Badge
                     variant={
                         status === "error" || serverStatus === "FAILED"
@@ -153,7 +171,9 @@ export function UploadQueueItem({ item }: { item: QueuedAudioFile }) {
                             ? "Готово"
                             : serverStatus === "FAILED"
                               ? "Ошибка"
-                              : "Отправлен")}
+                              : serverStatus === "PROCESSING"
+                                ? "Обработка"
+                                : "Ожидает обработки")}
                     {status === "error" && "Ошибка"}
                 </Badge>
                 <Button

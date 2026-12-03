@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { useLocation } from "react-router"
 
 import { FileBrowserList } from "@/components/file-browser/file-browser-list"
+import { ContextMenuHint } from "@/components/file-browser/context-menu-hint"
 import { FileBrowserSkeleton } from "@/components/file-browser/file-browser-skeleton"
 import { FileBrowserToolbar } from "@/components/file-browser/file-browser-toolbar"
 import { Button } from "@/components/ui/button"
@@ -95,6 +96,7 @@ export function FileBrowser({ folderId = null }: { folderId?: string | null }) {
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
+            <ContextMenuHint />
             <FileBrowserToolbar
                 path={path}
                 folderId={folderId}

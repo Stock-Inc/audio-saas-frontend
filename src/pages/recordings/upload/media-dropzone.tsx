@@ -1,3 +1,4 @@
+import { RiUpload2Line } from "@remixicon/react"
 import { useRef, useState, type ChangeEvent, type DragEvent } from "react"
 
 import { buttonVariants } from "@/components/ui/button"
@@ -75,15 +76,21 @@ export function MediaDropzone() {
                 onDragOver={(event) => event.preventDefault()}
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
-                className={`flex min-h-32 items-center justify-center gap-0 border bg-card px-4 py-5 text-center shadow-none ring-0 transition-colors ${isDragging ? "border-primary bg-primary/5" : "border-border/60"}`}
+                className={`flex min-h-56 items-center justify-center gap-0 border bg-card px-4 py-7 text-center shadow-none ring-0 transition-colors sm:min-h-64 ${isDragging ? "border-primary bg-primary/5" : "border-border/60"}`}
             >
-                <h2 className="text-base">Выберите аудио или видео</h2>
-                <p className="mt-3 font-mono text-xs text-muted-foreground">
+                <h2 className="font-serif text-xl sm:text-2xl">
+                    Загрузите аудио или видео
+                </h2>
+                <RiUpload2Line
+                    className="mt-5 size-12 text-primary/80 sm:size-14"
+                    aria-hidden="true"
+                />
+                <p className="mt-4 font-mono text-xs text-muted-foreground sm:text-sm">
                     Перетащите файлы сюда или выберите их на устройстве.
                 </p>
                 <Label
                     htmlFor="media-file"
-                    className={`${buttonVariants({ size: "xs" })} mt-3 tracking-normal normal-case`}
+                    className={`${buttonVariants({ size: "sm" })} mt-4 tracking-normal normal-case`}
                 >
                     Выбрать файлы
                 </Label>
@@ -104,12 +111,6 @@ export function MediaDropzone() {
                     {error}
                 </p>
             )}
-            <Card className="gap-1 border border-border/60 bg-card p-3 shadow-none ring-0">
-                <p className="font-mono text-xs">Обработка идёт в браузере</p>
-                <p className="font-mono text-xs leading-relaxed text-muted-foreground">
-                    Исходные файлы конвертируются в необходимый формат и отправляются на сервер для дальнейшей обработки.
-                </p>
-            </Card>
         </div>
     )
 }

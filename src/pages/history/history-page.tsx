@@ -3,6 +3,7 @@ import { useEffect, useState } from "react"
 import { Link } from "react-router"
 
 import { AudioFileMenu } from "@/components/file-browser/audio-file-menu"
+import { ContextMenuHint } from "@/components/file-browser/context-menu-hint"
 import { PageHeading } from "@/components/page-heading"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -135,6 +136,7 @@ export function HistoryPage() {
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
+            <ContextMenuHint />
             <PageHeading
                 title="История запросов"
                 action={

@@ -8,7 +8,7 @@ export function UploadQueue() {
     const totalSize = files.reduce((size, item) => size + item.file.size, 0)
 
     return (
-        <section className="mt-12 flex min-h-0 flex-1 flex-col">
+        <section className="mt-8 flex min-h-0 flex-1 flex-col">
             <div className="mb-3 flex items-center justify-between gap-4">
                 <h2 className="text-base">Очередь загрузки</h2>
                 <p className="font-mono text-xs text-muted-foreground">
