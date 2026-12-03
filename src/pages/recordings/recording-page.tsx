@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
+    downloadAudioResult,
     getAudioDisplayName,
     getAudioFile,
     getAudioTranscript,
@@ -39,7 +40,11 @@ export function RecordingPage() {
     const [fileInfo, setFileInfo] = useState<{
         id: string
         name: string
+        resultAvailable: boolean
+        resultFilename: string | null
     } | null>(null)
+    const [downloading, setDownloading] = useState(false)
+    const [downloadError, setDownloadError] = useState<string | null>(null)
     const [response, setResponse] = useState<{
         id: string
         phase: "processing" | "ready" | "error"
@@ -62,6 +67,8 @@ export function RecordingPage() {
                 setFileInfo({
                     id,
                     name: getAudioDisplayName(file),
+                    resultAvailable: file.resultAvailable,
+                    resultFilename: file.resultFilename,
                 })
 
                 if (file.status === "FAILED") {
@@ -128,6 +135,24 @@ export function RecordingPage() {
     const processing = !loading && response?.phase === "processing"
     const error = loading ? null : response?.error
     const transcript = response?.phase === "ready" ? response.transcript : null
+    const canDownload = fileInfo?.id === recordingId && fileInfo?.resultAvailable
+
+    async function handleDownload() {
+        if (!recordingId || downloading) return
+        setDownloading(true)
+        setDownloadError(null)
+        try {
+            await downloadAudioResult(recordingId, fileInfo?.resultFilename)
+        } catch (cause) {
+            setDownloadError(
+                cause instanceof Error
+                    ? cause.message
+                    : "Не удалось скачать результат"
+            )
+        } finally {
+            setDownloading(false)
+        }
+    }
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
@@ -139,7 +164,29 @@ export function RecordingPage() {
                     ]}
                 />
             </div>
-            <PageHeading title={title} />
+            <PageHeading
+                title={title}
+                action={
+                    canDownload && (
+                        <Button
+                            type="button"
+                            size="sm"
+                            disabled={downloading}
+                            onClick={() => void handleDownload()}
+                        >
+                            {downloading ? "Скачиваем..." : "Скачать результат"}
+                        </Button>
+                    )
+                }
+            />
+            {downloadError && (
+                <p
+                    role="alert"
+                    className="mb-3 font-mono text-sm text-destructive"
+                >
+                    {downloadError}
+                </p>
+            )}
             <Card className="min-h-40 flex-1 gap-3 border border-border/60 bg-card p-4 shadow-none ring-0">
                 <h2 className="shrink-0 font-serif text-base">
                     Расшифровка и результаты ИИ

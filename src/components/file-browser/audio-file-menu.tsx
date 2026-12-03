@@ -20,6 +20,7 @@ import {
     ContextMenuTrigger,
 } from "@/components/ui/context-menu"
 import {
+    downloadAudioResult,
     getAudioDisplayName,
     trashAudioFile,
     type AudioFile,
@@ -43,6 +44,8 @@ export function AudioFileMenu({
     const [deleteOpen, setDeleteOpen] = useState(false)
     const [deleting, setDeleting] = useState(false)
     const [deleteError, setDeleteError] = useState<string | null>(null)
+    const [downloading, setDownloading] = useState(false)
+    const [downloadError, setDownloadError] = useState<string | null>(null)
     const name = getAudioDisplayName(file)
     const to = `/recordings/${file.id}`
     const state = { fileName: name }
@@ -63,6 +66,22 @@ export function AudioFileMenu({
             )
         } finally {
             setDeleting(false)
+        }
+    }
+
+    async function handleDownload() {
+        if (downloading) return
+        setDownloading(true)
+        try {
+            await downloadAudioResult(file.id, file.resultFilename)
+        } catch (cause) {
+            setDownloadError(
+                cause instanceof Error
+                    ? cause.message
+                    : "Не удалось скачать результат"
+            )
+        } finally {
+            setDownloading(false)
         }
     }
 
@@ -90,6 +109,12 @@ export function AudioFileMenu({
                     <ContextMenuItem onClick={() => setRenameOpen(true)}>
                         Переименовать
                     </ContextMenuItem>
+                    <ContextMenuItem
+                        disabled={!file.resultAvailable || downloading}
+                        onClick={() => void handleDownload()}
+                    >
+                        Скачать результат
+                    </ContextMenuItem>
                     <ContextMenuSeparator />
                     <ContextMenuItem
                         variant="destructive"
@@ -106,6 +131,24 @@ export function AudioFileMenu({
                     onRenamed={(title) => onRenamed(file.id, title)}
                 />
             )}
+            <AlertDialog
+                open={downloadError !== null}
+                onOpenChange={(open) => !open && setDownloadError(null)}
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>
+                            Не удалось скачать результат
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            {downloadError}
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Закрыть</AlertDialogCancel>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
             <AlertDialog
                 open={deleteOpen}
                 onOpenChange={(open) => {

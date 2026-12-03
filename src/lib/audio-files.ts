@@ -113,6 +113,49 @@ export function getAudioDisplayName(file: AudioFile): string {
     return file.title?.trim() || file.originalFilename
 }
 
+export async function downloadAudioResult(
+    audioId: string,
+    resultFilename?: string | null
+): Promise<void> {
+    const backendUrl = import.meta.env.VITE_BACKEND_URL?.trim().replace(
+        /\/+$/,
+        ""
+    )
+    if (!backendUrl) throw new Error("Не задан адрес сервера")
+
+    const response = await fetch(
+        `${backendUrl}/api/v1/audio/${encodeURIComponent(audioId)}/result`,
+        { credentials: "include" }
+    )
+    if (!response.ok) {
+        const messages: Record<number, string> = {
+            400: "Некорректный идентификатор файла",
+            401: "Для скачивания требуется авторизация",
+            404: "Результат недоступен",
+            409: "Результат ещё не готов",
+        }
+        throw new Error(
+            messages[response.status] ??
+                `Не удалось скачать результат (HTTP ${response.status})`
+        )
+    }
+
+    const disposition = response.headers.get("Content-Disposition")
+    const encodedName = disposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1]
+    const headerName = encodedName
+        ? decodeURIComponent(encodedName)
+        : disposition?.match(/filename="?([^";]+)"?/i)?.[1]
+    const filename = resultFilename || headerName || `result-${audioId}`
+    const url = URL.createObjectURL(await response.blob())
+    const link = document.createElement("a")
+    link.href = url
+    link.download = filename
+    document.body.append(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
 export interface TranscriptSegment {
     index: number
     id: number
