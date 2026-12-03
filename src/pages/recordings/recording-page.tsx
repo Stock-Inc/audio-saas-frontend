@@ -8,10 +8,17 @@ import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
     getAudioDisplayName,
-    getAudioFiles,
+    getAudioFile,
     getAudioTranscript,
     type AudioTranscript,
 } from "@/lib/audio-files"
+import type { AudioStatus } from "@/lib/upload-audio"
+
+const processingMessages: Partial<Record<AudioStatus, string>> = {
+    RECEIVED: "Файл сохранён. Ожидаем начала обработки.",
+    FORWARDED: "Задание принято. Обработка в процессе.",
+    PROCESSING: "Идёт расшифровка и анализ записи.",
+}
 
 function formatTime(seconds: number) {
     if (!Number.isFinite(seconds) || seconds < 0) return "00:00"
@@ -35,62 +42,92 @@ export function RecordingPage() {
     } | null>(null)
     const [response, setResponse] = useState<{
         id: string
+        phase: "processing" | "ready" | "error"
+        status?: AudioStatus
         transcript: AudioTranscript | null
         error: string | null
     } | null>(null)
     const [version, setVersion] = useState(0)
 
     useEffect(() => {
-        if (!recordingId || nameFromLink) return
-        const controller = new AbortController()
-        void getAudioFiles(controller.signal)
-            .then((files) => {
-                if (!controller.signal.aborted) {
-                    const file = files.find((item) => item.id === recordingId)
-                    if (file)
-                        setFileInfo({
-                            id: recordingId,
-                            name: getAudioDisplayName(file),
-                        })
-                }
-            })
-            .catch(() => undefined)
-        return () => controller.abort()
-    }, [recordingId, nameFromLink])
-
-    useEffect(() => {
         if (!recordingId) return
+        const id: string = recordingId
         const controller = new AbortController()
-        void getAudioTranscript(recordingId, controller.signal)
-            .then((result) => {
+        let timeoutId: number | undefined
+
+        async function checkStatus() {
+            try {
+                const file = await getAudioFile(id, controller.signal)
                 if (controller.signal.aborted) return
+                setFileInfo({
+                    id,
+                    name: getAudioDisplayName(file),
+                })
+
+                if (file.status === "FAILED") {
+                    setResponse({
+                        id,
+                        phase: "error",
+                        transcript: null,
+                        error:
+                            file.errorMessage ||
+                            "Обработка записи завершилась ошибкой",
+                    })
+                    return
+                }
+
+                if (file.status === "COMPLETED") {
+                    const transcript = await getAudioTranscript(
+                        id,
+                        controller.signal
+                    )
+                    if (controller.signal.aborted) return
+                    setResponse({
+                        id,
+                        phase: "ready",
+                        transcript,
+                        error: null,
+                    })
+                    return
+                }
+
                 setResponse({
-                    id: recordingId,
-                    transcript: result,
+                    id,
+                    phase: "processing",
+                    status: file.status,
+                    transcript: null,
                     error: null,
                 })
-            })
-            .catch((cause: unknown) => {
+                timeoutId = window.setTimeout(() => void checkStatus(), 5_000)
+            } catch (cause) {
                 if (controller.signal.aborted) return
                 setResponse({
-                    id: recordingId,
+                    id,
+                    phase: "error",
                     transcript: null,
                     error:
                         cause instanceof Error
                             ? cause.message
-                            : "Не удалось загрузить транскрипт",
+                            : "Не удалось загрузить запись",
                 })
-            })
-        return () => controller.abort()
+            }
+        }
+
+        void checkStatus()
+        return () => {
+            controller.abort()
+            window.clearTimeout(timeoutId)
+        }
     }, [recordingId, version])
 
     const title =
-        nameFromLink ??
         (fileInfo?.id === recordingId ? fileInfo?.name : null) ??
+        nameFromLink ??
         "Результат записи"
     const loading = response?.id !== recordingId
+    const processing = !loading && response?.phase === "processing"
     const error = loading ? null : response?.error
-    const transcript = loading ? null : response?.transcript
+    const transcript = response?.phase === "ready" ? response.transcript : null
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
@@ -124,6 +161,21 @@ export function RecordingPage() {
                                     <Skeleton className="h-4 w-3/4" />
                                 </div>
                             ))}
+                        </div>
+                    ) : processing ? (
+                        <div
+                            className="flex min-h-32 flex-col items-center justify-center gap-3 text-center"
+                            role="status"
+                        >
+                            <span
+                                className="size-7 animate-spin rounded-full border-2 border-muted border-t-primary"
+                                aria-hidden="true"
+                            />
+                            <p className="font-mono text-sm">
+                                {processingMessages[
+                                    response?.status ?? "PROCESSING"
+                                ] ?? "Идёт обработка записи."}
+                            </p>
                         </div>
                     ) : error ? (
                         <div className="space-y-3">
@@ -168,7 +220,7 @@ export function RecordingPage() {
                     )}
                 </div>
             </Card>
-            {!loading && !error && (
+            {!loading && !processing && !error && (
                 <div className="mt-3 grid shrink-0 gap-2 sm:grid-cols-3">
                     {["Кратко", "Решения", "Задачи"].map((title) => (
                         <Card

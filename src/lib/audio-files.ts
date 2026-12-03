@@ -126,6 +126,44 @@ export interface AudioTranscript {
     segments: TranscriptSegment[]
 }
 
+export async function getAudioFile(
+    audioId: string,
+    signal?: AbortSignal
+): Promise<AudioFile> {
+    const backendUrl = import.meta.env.VITE_BACKEND_URL?.trim().replace(
+        /\/+$/,
+        ""
+    )
+    if (!backendUrl) throw new Error("Не задан адрес сервера")
+
+    const response = await fetch(
+        `${backendUrl}/api/v1/audio/${encodeURIComponent(audioId)}`,
+        {
+            credentials: "include",
+            headers: { Accept: "application/json" },
+            signal,
+        }
+    )
+    if (!response.ok) {
+        throw new Error(`Не удалось загрузить запись (HTTP ${response.status})`)
+    }
+
+    const file = (await response.json()) as AudioFile
+    if (
+        !file ||
+        ![
+            "RECEIVED",
+            "FORWARDED",
+            "PROCESSING",
+            "COMPLETED",
+            "FAILED",
+        ].includes(file.status)
+    ) {
+        throw new Error("Сервер вернул некорректные данные записи")
+    }
+    return file
+}
+
 export async function getAudioTranscript(
     audioId: string,
     signal?: AbortSignal
