@@ -42,16 +42,18 @@ const statusLabels: Record<AudioFile["status"], string> = {
     FAILED: "Ошибка",
 }
 
-function AudioRow({
+export function AudioRow({
     file,
     currentFolderId,
     onRenamed,
     onDeleted,
+    showDragHandle = true,
 }: {
     file: AudioFile
     currentFolderId: string | null
     onRenamed: (id: string, title: string) => void
     onDeleted: (id: string) => void
+    showDragHandle?: boolean
 }) {
     const navigate = useNavigate()
     const [renameOpen, setRenameOpen] = useState(false)
@@ -84,15 +86,19 @@ function AudioRow({
     return (
         <>
             <ContextMenu>
-                <div className="flex items-center gap-1 border border-border/60 bg-card pr-3 pl-1 transition-colors hover:border-primary/50 hover:bg-muted/50">
-                    <DragHandle
-                        name={name}
-                        item={{
-                            kind: "audio",
-                            id: file.id,
-                            sourceFolderId: currentFolderId,
-                        }}
-                    />
+                <div
+                    className={`flex items-center gap-1 border border-border/60 bg-card pr-3 transition-colors hover:border-primary/50 hover:bg-muted/50 ${showDragHandle ? "pl-1" : "pl-3"}`}
+                >
+                    {showDragHandle && (
+                        <DragHandle
+                            name={name}
+                            item={{
+                                kind: "audio",
+                                id: file.id,
+                                sourceFolderId: currentFolderId,
+                            }}
+                        />
+                    )}
                     <ContextMenuTrigger
                         render={
                             <Link

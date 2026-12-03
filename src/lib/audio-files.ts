@@ -199,6 +199,41 @@ export async function getAudioFiles(
     return files
 }
 
+export async function searchAudioFiles(
+    query: string,
+    offset: number,
+    signal?: AbortSignal
+): Promise<AudioFile[]> {
+    const backendUrl = import.meta.env.VITE_BACKEND_URL?.trim().replace(
+        /\/+$/,
+        ""
+    )
+    if (!backendUrl) throw new Error("Не задан адрес сервера")
+
+    const params = new URLSearchParams({ q: query, offset: String(offset) })
+    const response = await fetch(
+        `${backendUrl}/api/v1/audio/search?${params}`,
+        {
+            credentials: "include",
+            headers: { Accept: "application/json" },
+            signal,
+        }
+    )
+    if (!response.ok) {
+        throw new Error(
+            response.status === 400
+                ? "Некорректный поисковый запрос"
+                : `Не удалось выполнить поиск (HTTP ${response.status})`
+        )
+    }
+
+    const files = (await response.json()) as AudioFile[]
+    if (!Array.isArray(files)) {
+        throw new Error("Сервер вернул некорректные результаты поиска")
+    }
+    return files
+}
+
 export async function getFolderChildren(
     folderId: string | null,
     signal?: AbortSignal

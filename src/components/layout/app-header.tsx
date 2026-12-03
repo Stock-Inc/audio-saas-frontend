@@ -1,6 +1,8 @@
-import { Link, NavLink } from "react-router"
+import { RiSearchLine } from "@remixicon/react"
+import { Link, NavLink, useLocation, useNavigate } from "react-router"
 
-import { buttonVariants } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { useAuthStore } from "@/lib/stores/auth-store"
 
 const navigation = [
@@ -10,6 +12,12 @@ const navigation = [
 ]
 
 export function AppHeader({ compact = false }: { compact?: boolean }) {
+    const navigate = useNavigate()
+    const location = useLocation()
+    const currentQuery =
+        location.pathname === "/search"
+            ? (new URLSearchParams(location.search).get("q") ?? "")
+            : ""
     const displayName = useAuthStore(
         (state) => state.profile?.username ?? state.profile?.email
     )
@@ -53,6 +61,44 @@ export function AppHeader({ compact = false }: { compact?: boolean }) {
                                 </NavLink>
                             ))}
                         </nav>
+                        <form
+                            key={currentQuery}
+                            className="order-4 flex w-full min-w-0 items-center gap-1 md:order-none md:ml-6 md:w-48 lg:w-56"
+                            role="search"
+                            onSubmit={(event) => {
+                                event.preventDefault()
+                                const query = String(
+                                    new FormData(event.currentTarget).get(
+                                        "q"
+                                    ) ?? ""
+                                ).trim()
+                                navigate(
+                                    query
+                                        ? `/search?q=${encodeURIComponent(query)}`
+                                        : "/search"
+                                )
+                            }}
+                        >
+                            <Input
+                                name="q"
+                                type="search"
+                                defaultValue={currentQuery}
+                                aria-label="Поиск по записям"
+                                placeholder="Поиск по записям"
+                                className="h-9 min-w-0 flex-1 border border-border/70 bg-background px-2 font-mono text-xs"
+                            />
+                            <Button
+                                type="submit"
+                                size="icon-sm"
+                                variant="secondary"
+                                aria-label="Найти записи"
+                            >
+                                <RiSearchLine
+                                    className="size-4"
+                                    aria-hidden="true"
+                                />
+                            </Button>
+                        </form>
                         <span
                             className="order-2 ml-auto max-w-40 truncate font-mono text-sm text-foreground md:order-none md:max-w-56"
                             title={displayName}
