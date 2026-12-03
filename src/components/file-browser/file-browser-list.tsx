@@ -227,14 +227,14 @@ export function FileBrowserList({
         files.length === 0
     ) {
         return (
-            <p className="max-w-lg border border-border/60 bg-card p-5 font-mono text-sm text-muted-foreground">
+            <p className="w-full border border-border/60 bg-card p-5 font-mono text-sm text-muted-foreground">
                 В этой папке пока ничего нет.
             </p>
         )
     }
 
     return (
-        <div className="max-w-lg space-y-6">
+        <div className="app-scrollbar min-h-0 w-full flex-1 space-y-6 overflow-y-auto overscroll-contain">
             {(parentFolderId !== undefined || folders.length > 0) && (
                 <section aria-labelledby="folder-list-title">
                     <h2

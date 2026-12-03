@@ -124,7 +124,7 @@ export function HistoryPage() {
     }
 
     return (
-        <>
+        <div className="flex min-h-0 flex-1 flex-col">
             <PageHeading
                 title="История запросов"
                 action={
@@ -139,7 +139,10 @@ export function HistoryPage() {
                     </Link>
                 }
             />
-            <section aria-labelledby="history-title">
+            <section
+                aria-labelledby="history-title"
+                className="flex min-h-0 flex-1 flex-col"
+            >
                 <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
                     <h2
                         id="history-title"
@@ -181,7 +184,7 @@ export function HistoryPage() {
                         Вы пока не загрузили ни одного файла.
                     </div>
                 ) : (
-                    <ul className="space-y-1.5">
+                    <ul className="app-scrollbar min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain">
                         {files.map((file) => (
                             <HistoryItem
                                 key={file.id}
@@ -191,6 +194,6 @@ export function HistoryPage() {
                     </ul>
                 )}
             </section>
-        </>
+        </div>
     )
 }

@@ -94,7 +94,7 @@ export function FileBrowser({ folderId = null }: { folderId?: string | null }) {
     }
 
     return (
-        <>
+        <div className="flex min-h-0 flex-1 flex-col">
             <FileBrowserToolbar
                 path={path}
                 folderId={folderId}
@@ -114,7 +114,7 @@ export function FileBrowser({ folderId = null }: { folderId?: string | null }) {
                     hasParentFolder={parentFolderId !== undefined}
                 />
             ) : error ? (
-                <div className="max-w-lg space-y-3 border border-border/60 bg-card p-5">
+                <div className="w-full space-y-3 border border-border/60 bg-card p-5">
                     <p
                         className="font-mono text-sm text-destructive"
                         role="alert"
@@ -152,6 +152,6 @@ export function FileBrowser({ folderId = null }: { folderId?: string | null }) {
                     onMove={moveItem}
                 />
             )}
-        </>
+        </div>
     )
 }

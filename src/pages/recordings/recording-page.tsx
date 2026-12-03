@@ -93,7 +93,7 @@ export function RecordingPage() {
     const transcript = loading ? null : response?.transcript
 
     return (
-        <>
+        <div className="flex min-h-0 flex-1 flex-col">
             <div className="mb-4">
                 <Breadcrumbs
                     items={[
@@ -103,71 +103,73 @@ export function RecordingPage() {
                 />
             </div>
             <PageHeading title={title} />
-            <Card className="min-h-72 gap-3 border border-border/60 bg-card p-4 shadow-none ring-0">
-                <h2 className="font-serif text-base">
+            <Card className="min-h-40 flex-1 gap-3 border border-border/60 bg-card p-4 shadow-none ring-0">
+                <h2 className="shrink-0 font-serif text-base">
                     Расшифровка и результаты ИИ
                 </h2>
-                {loading ? (
-                    <div
-                        className="space-y-4"
-                        role="status"
-                        aria-label="Загружаем транскрипт"
-                    >
-                        {[0, 1, 2].map((index) => (
-                            <div
-                                key={index}
-                                className="space-y-2"
-                                aria-hidden="true"
-                            >
-                                <Skeleton className="h-4 w-32" />
-                                <Skeleton className="h-4 w-3/4" />
-                            </div>
-                        ))}
-                    </div>
-                ) : error ? (
-                    <div className="space-y-3">
-                        <p
-                            role="alert"
-                            className="font-mono text-sm text-destructive"
+                <div className="app-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                    {loading ? (
+                        <div
+                            className="space-y-4"
+                            role="status"
+                            aria-label="Загружаем транскрипт"
                         >
-                            {error}
+                            {[0, 1, 2].map((index) => (
+                                <div
+                                    key={index}
+                                    className="space-y-2"
+                                    aria-hidden="true"
+                                >
+                                    <Skeleton className="h-4 w-32" />
+                                    <Skeleton className="h-4 w-3/4" />
+                                </div>
+                            ))}
+                        </div>
+                    ) : error ? (
+                        <div className="space-y-3">
+                            <p
+                                role="alert"
+                                className="font-mono text-sm text-destructive"
+                            >
+                                {error}
+                            </p>
+                            <Button
+                                type="button"
+                                size="xs"
+                                onClick={() => {
+                                    setResponse(null)
+                                    setVersion((current) => current + 1)
+                                }}
+                            >
+                                Повторить
+                            </Button>
+                        </div>
+                    ) : transcript?.segments.length === 0 ? (
+                        <p className="font-mono text-sm text-muted-foreground">
+                            В транскрипте пока нет реплик.
                         </p>
-                        <Button
-                            type="button"
-                            size="xs"
-                            onClick={() => {
-                                setResponse(null)
-                                setVersion((current) => current + 1)
-                            }}
-                        >
-                            Повторить
-                        </Button>
-                    </div>
-                ) : transcript?.segments.length === 0 ? (
-                    <p className="font-mono text-sm text-muted-foreground">
-                        В транскрипте пока нет реплик.
-                    </p>
-                ) : (
-                    <div className="space-y-3">
-                        {transcript?.segments.map((segment) => (
-                            <div
-                                key={`${segment.index}-${segment.id}`}
-                                className="font-mono text-sm leading-relaxed"
-                            >
-                                <p className="text-primary">
-                                    {formatTime(segment.start)} /{" "}
-                                    {segment.speaker || "Спикер"}
-                                </p>
-                                <p className="mt-0.5 whitespace-pre-wrap">
-                                    {segment.text}
-                                </p>
-                            </div>
-                        ))}
-                    </div>
-                )}
+                    ) : (
+                        <div className="space-y-3">
+                            {transcript?.segments.map((segment) => (
+                                <div
+                                    key={`${segment.index}-${segment.id}`}
+                                    className="font-mono text-sm leading-relaxed"
+                                >
+                                    <p className="text-primary">
+                                        {formatTime(segment.start)} /{" "}
+                                        {segment.speaker || "Спикер"}
+                                    </p>
+                                    <p className="mt-0.5 whitespace-pre-wrap">
+                                        {segment.text}
+                                    </p>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </div>
             </Card>
             {!loading && !error && (
-                <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                <div className="mt-3 grid shrink-0 gap-2 sm:grid-cols-3">
                     {["Кратко", "Решения", "Задачи"].map((title) => (
                         <Card
                             key={title}
@@ -181,6 +183,6 @@ export function RecordingPage() {
                     ))}
                 </div>
             )}
-        </>
+        </div>
     )
 }

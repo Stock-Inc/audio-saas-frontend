@@ -51,7 +51,7 @@ export function FileBrowserSkeleton({
 }) {
     return (
         <div
-            className="max-w-lg space-y-6"
+            className="w-full space-y-6"
             role="status"
             aria-label="Загружаем папку"
         >

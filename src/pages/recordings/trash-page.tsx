@@ -87,7 +87,7 @@ export function TrashPage() {
     }
 
     return (
-        <>
+        <div className="flex min-h-0 flex-1 flex-col">
             <PageHeading
                 title="Корзина"
                 action={
@@ -152,7 +152,7 @@ export function TrashPage() {
                     Корзина пуста.
                 </div>
             ) : (
-                <ul className="max-w-lg space-y-1.5">
+                <ul className="app-scrollbar min-h-0 w-full max-w-lg flex-1 space-y-1.5 overflow-y-auto overscroll-contain">
                     {entries.map(({ audio, deletedAt, expiresAt }) => (
                         <li
                             key={audio.id}
@@ -198,6 +198,6 @@ export function TrashPage() {
                     ))}
                 </ul>
             )}
-        </>
+        </div>
     )
 }

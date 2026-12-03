@@ -130,9 +130,9 @@ export function AppLayout() {
                 deleteRecording,
             }}
         >
-            <div className="min-h-screen bg-background text-foreground">
+            <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
                 <AppHeader />
-                <main className="mx-auto w-full max-w-7xl px-5 py-8 sm:px-7">
+                <main className="app-scrollbar mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col overflow-y-auto px-5 py-8 sm:px-7">
                     <Outlet />
                 </main>
             </div>
