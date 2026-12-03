@@ -6,11 +6,14 @@ import { PageHeading } from "@/components/page-heading"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
+import { RecordingAnalysis } from "@/pages/recordings/recording-analysis"
 import {
     downloadAudioResult,
+    getAudioAnalysis,
     getAudioDisplayName,
     getAudioFile,
     getAudioTranscript,
+    type AudioAnalysis,
     type AudioTranscript,
 } from "@/lib/audio-files"
 import type { AudioStatus } from "@/lib/upload-audio"
@@ -40,6 +43,7 @@ export function RecordingPage() {
     const [fileInfo, setFileInfo] = useState<{
         id: string
         name: string
+        status: AudioStatus
         resultAvailable: boolean
         resultFilename: string | null
     } | null>(null)
@@ -53,6 +57,11 @@ export function RecordingPage() {
         error: string | null
     } | null>(null)
     const [version, setVersion] = useState(0)
+    const [analysisResponse, setAnalysisResponse] = useState<{
+        id: string
+        analysis: AudioAnalysis | null
+        error: string | null
+    } | null>(null)
 
     useEffect(() => {
         if (!recordingId) return
@@ -67,6 +76,7 @@ export function RecordingPage() {
                 setFileInfo({
                     id,
                     name: getAudioDisplayName(file),
+                    status: file.status,
                     resultAvailable: file.resultAvailable,
                     resultFilename: file.resultFilename,
                 })
@@ -84,6 +94,26 @@ export function RecordingPage() {
                 }
 
                 if (file.status === "COMPLETED") {
+                    void getAudioAnalysis(id, controller.signal)
+                        .then((analysis) => {
+                            if (!controller.signal.aborted)
+                                setAnalysisResponse({
+                                    id,
+                                    analysis,
+                                    error: null,
+                                })
+                        })
+                        .catch((cause: unknown) => {
+                            if (!controller.signal.aborted)
+                                setAnalysisResponse({
+                                    id,
+                                    analysis: null,
+                                    error:
+                                        cause instanceof Error
+                                            ? cause.message
+                                            : "Не удалось загрузить анализ",
+                                })
+                        })
                     const transcript = await getAudioTranscript(
                         id,
                         controller.signal
@@ -135,7 +165,24 @@ export function RecordingPage() {
     const processing = !loading && response?.phase === "processing"
     const error = loading ? null : response?.error
     const transcript = response?.phase === "ready" ? response.transcript : null
-    const canDownload = fileInfo?.id === recordingId && fileInfo?.resultAvailable
+    const canDownload =
+        fileInfo?.id === recordingId && fileInfo?.resultAvailable
+    const showAnalysis =
+        fileInfo?.id === recordingId && fileInfo?.status === "COMPLETED"
+    const analysis =
+        analysisResponse?.id === recordingId
+            ? analysisResponse?.analysis
+            : undefined
+    const analysisError =
+        analysisResponse?.id === recordingId
+            ? (analysisResponse?.error ?? null)
+            : null
+
+    function retry() {
+        setResponse(null)
+        setAnalysisResponse(null)
+        setVersion((current) => current + 1)
+    }
 
     async function handleDownload() {
         if (!recordingId || downloading) return
@@ -187,101 +234,96 @@ export function RecordingPage() {
                     {downloadError}
                 </p>
             )}
-            <Card className="min-h-40 flex-1 gap-3 border border-border/60 bg-card p-4 shadow-none ring-0">
-                <h2 className="shrink-0 font-serif text-base">
-                    Расшифровка и результаты ИИ
-                </h2>
-                <div className="app-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                    {loading ? (
-                        <div
-                            className="space-y-4"
-                            role="status"
-                            aria-label="Загружаем транскрипт"
-                        >
-                            {[0, 1, 2].map((index) => (
-                                <div
-                                    key={index}
-                                    className="space-y-2"
+            <div
+                className={`min-h-0 flex-1 gap-3 ${showAnalysis ? "grid lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)]" : "flex"}`}
+            >
+                <Card
+                    className={`gap-3 border border-border/60 bg-card p-4 shadow-none ring-0 ${showAnalysis ? "h-[50vh] min-h-40 lg:h-full lg:min-h-0" : "min-h-40 flex-1"}`}
+                >
+                    <h2 className="shrink-0 font-serif text-base">
+                        Расшифровка и результаты ИИ
+                    </h2>
+                    <div className="app-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                        {loading ? (
+                            <div
+                                className="space-y-4"
+                                role="status"
+                                aria-label="Загружаем транскрипт"
+                            >
+                                {[0, 1, 2].map((index) => (
+                                    <div
+                                        key={index}
+                                        className="space-y-2"
+                                        aria-hidden="true"
+                                    >
+                                        <Skeleton className="h-4 w-32" />
+                                        <Skeleton className="h-4 w-3/4" />
+                                    </div>
+                                ))}
+                            </div>
+                        ) : processing ? (
+                            <div
+                                className="flex min-h-32 flex-col items-center justify-center gap-3 text-center"
+                                role="status"
+                            >
+                                <span
+                                    className="size-7 animate-spin rounded-full border-2 border-muted border-t-primary"
                                     aria-hidden="true"
+                                />
+                                <p className="font-mono text-sm">
+                                    {processingMessages[
+                                        response?.status ?? "PROCESSING"
+                                    ] ?? "Идёт обработка записи."}
+                                </p>
+                            </div>
+                        ) : error ? (
+                            <div className="space-y-3">
+                                <p
+                                    role="alert"
+                                    className="font-mono text-sm text-destructive"
                                 >
-                                    <Skeleton className="h-4 w-32" />
-                                    <Skeleton className="h-4 w-3/4" />
-                                </div>
-                            ))}
-                        </div>
-                    ) : processing ? (
-                        <div
-                            className="flex min-h-32 flex-col items-center justify-center gap-3 text-center"
-                            role="status"
-                        >
-                            <span
-                                className="size-7 animate-spin rounded-full border-2 border-muted border-t-primary"
-                                aria-hidden="true"
-                            />
-                            <p className="font-mono text-sm">
-                                {processingMessages[
-                                    response?.status ?? "PROCESSING"
-                                ] ?? "Идёт обработка записи."}
-                            </p>
-                        </div>
-                    ) : error ? (
-                        <div className="space-y-3">
-                            <p
-                                role="alert"
-                                className="font-mono text-sm text-destructive"
-                            >
-                                {error}
-                            </p>
-                            <Button
-                                type="button"
-                                size="xs"
-                                onClick={() => {
-                                    setResponse(null)
-                                    setVersion((current) => current + 1)
-                                }}
-                            >
-                                Повторить
-                            </Button>
-                        </div>
-                    ) : transcript?.segments.length === 0 ? (
-                        <p className="font-mono text-sm text-muted-foreground">
-                            В транскрипте пока нет реплик.
-                        </p>
-                    ) : (
-                        <div className="space-y-3">
-                            {transcript?.segments.map((segment) => (
-                                <div
-                                    key={`${segment.index}-${segment.id}`}
-                                    className="font-mono text-sm leading-relaxed"
+                                    {error}
+                                </p>
+                                <Button
+                                    type="button"
+                                    size="xs"
+                                    onClick={retry}
                                 >
-                                    <p className="text-primary">
-                                        {formatTime(segment.start)} /{" "}
-                                        {segment.speaker || "Спикер"}
-                                    </p>
-                                    <p className="mt-0.5 whitespace-pre-wrap">
-                                        {segment.text}
-                                    </p>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </div>
-            </Card>
-            {!loading && !processing && !error && (
-                <div className="mt-3 grid shrink-0 gap-2 sm:grid-cols-3">
-                    {["Кратко", "Решения", "Задачи"].map((title) => (
-                        <Card
-                            key={title}
-                            className="min-h-28 gap-1 border border-border/60 bg-card p-3 shadow-none ring-0"
-                        >
-                            <h2 className="text-base">{title}</h2>
-                            <p className="font-mono text-xs text-muted-foreground">
-                                Пока нет данных.
+                                    Повторить
+                                </Button>
+                            </div>
+                        ) : transcript?.segments.length === 0 ? (
+                            <p className="font-mono text-sm text-muted-foreground">
+                                В транскрипте пока нет реплик.
                             </p>
-                        </Card>
-                    ))}
-                </div>
-            )}
+                        ) : (
+                            <div className="space-y-3">
+                                {transcript?.segments.map((segment) => (
+                                    <div
+                                        key={`${segment.index}-${segment.id}`}
+                                        className="font-mono text-sm leading-relaxed"
+                                    >
+                                        <p className="text-primary">
+                                            {formatTime(segment.start)} /{" "}
+                                            {segment.speaker || "Спикер"}
+                                        </p>
+                                        <p className="mt-0.5 whitespace-pre-wrap">
+                                            {segment.text}
+                                        </p>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                </Card>
+                {showAnalysis && (
+                    <RecordingAnalysis
+                        analysis={analysis}
+                        error={analysisError}
+                        onRetry={retry}
+                    />
+                )}
+            </div>
         </div>
     )
 }

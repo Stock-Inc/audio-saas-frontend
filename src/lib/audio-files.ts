@@ -169,6 +169,60 @@ export interface AudioTranscript {
     segments: TranscriptSegment[]
 }
 
+export interface AudioAnalysis {
+    summary: string
+    topics: string[]
+    keyPoints: string[]
+    decisions: string[]
+    tasks: { text: string; assignee: string }[]
+}
+
+export async function getAudioAnalysis(
+    audioId: string,
+    signal?: AbortSignal
+): Promise<AudioAnalysis | null> {
+    const backendUrl = import.meta.env.VITE_BACKEND_URL?.trim().replace(
+        /\/+$/,
+        ""
+    )
+    if (!backendUrl) throw new Error("Не задан адрес сервера")
+
+    const response = await fetch(
+        `${backendUrl}/api/v1/audio/${encodeURIComponent(audioId)}/analysis`,
+        {
+            credentials: "include",
+            headers: { Accept: "application/json" },
+            signal,
+        }
+    )
+    if (response.status === 204) return null
+    if (!response.ok) {
+        const messages: Record<number, string> = {
+            400: "Некорректный идентификатор загрузки",
+            401: "Для просмотра анализа требуется авторизация",
+            404: "Файл не найден",
+            409: "Результат обработки пока недоступен",
+        }
+        throw new Error(
+            messages[response.status] ??
+                `Не удалось загрузить анализ (HTTP ${response.status})`
+        )
+    }
+
+    const analysis = (await response.json()) as AudioAnalysis
+    if (
+        !analysis ||
+        typeof analysis.summary !== "string" ||
+        !Array.isArray(analysis.topics) ||
+        !Array.isArray(analysis.keyPoints) ||
+        !Array.isArray(analysis.decisions) ||
+        !Array.isArray(analysis.tasks)
+    ) {
+        throw new Error("Сервер вернул некорректный анализ")
+    }
+    return analysis
+}
+
 export async function getAudioFile(
     audioId: string,
     signal?: AbortSignal
