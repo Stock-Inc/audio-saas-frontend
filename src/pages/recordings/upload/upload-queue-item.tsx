@@ -1,10 +1,11 @@
-import { RiCloseLine } from "@remixicon/react"
+import { RiCloseLine, RiRestartLine } from "@remixicon/react"
 import { useEffect } from "react"
 import { Link } from "react-router"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { getAudioStatus } from "@/lib/upload-audio"
+import { processUploadItem } from "@/lib/process-upload-item"
 import { useUploadStore, type QueuedAudioFile } from "@/lib/stores/upload-store"
 import { formatFileSize } from "@/lib/format-file-size"
 
@@ -20,6 +21,13 @@ export function UploadQueueItem({ item }: { item: QueuedAudioFile }) {
         pollError,
     } = item
     const removeFile = useUploadStore((state) => state.removeFile)
+    const isProcessing = useUploadStore((state) =>
+        state.files.some(
+            (file) =>
+                file.status === "converting" || file.status === "uploading"
+        )
+    )
+    const canRetry = status === "error" || serverStatus === "FAILED"
 
     useEffect(() => {
         if (
@@ -38,11 +46,23 @@ export function UploadQueueItem({ item }: { item: QueuedAudioFile }) {
             controller = new AbortController()
             try {
                 const job = await getAudioStatus(serverId, controller.signal)
-                if (!controller.signal.aborted) {
+                const current = useUploadStore
+                    .getState()
+                    .files.find((file) => file.id === id)
+                if (
+                    !controller.signal.aborted &&
+                    current?.serverId === serverId
+                ) {
                     useUploadStore.getState().setServerStatus(id, job)
                 }
             } catch (error) {
-                if (!controller.signal.aborted) {
+                const current = useUploadStore
+                    .getState()
+                    .files.find((file) => file.id === id)
+                if (
+                    !controller.signal.aborted &&
+                    current?.serverId === serverId
+                ) {
                     useUploadStore
                         .getState()
                         .setPollError(
@@ -136,6 +156,17 @@ export function UploadQueueItem({ item }: { item: QueuedAudioFile }) {
                               : "Отправлен")}
                     {status === "error" && "Ошибка"}
                 </Badge>
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label={`Повторить отправку и обработку ${file.name}`}
+                    title="Повторить отправку и обработку"
+                    disabled={!canRetry || isProcessing}
+                    onClick={() => void processUploadItem(id)}
+                >
+                    <RiRestartLine className="size-4" />
+                </Button>
                 <Button
                     type="button"
                     variant="ghost"

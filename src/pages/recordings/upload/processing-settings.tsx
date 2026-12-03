@@ -3,9 +3,9 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Switch } from "@/components/ui/switch"
-import { convertToWav } from "@/lib/convert-to-wav"
+import { processUploadItem } from "@/lib/process-upload-item"
 import { useUploadStore } from "@/lib/stores/upload-store"
-import { uploadAudio, type AudioOptions } from "@/lib/upload-audio"
+import type { AudioOptions } from "@/lib/upload-audio"
 
 export function ProcessingSettings() {
     const [options, setOptions] = useState<AudioOptions>({
@@ -43,46 +43,7 @@ export function ProcessingSettings() {
             )
             .map((item) => item.id)
 
-        for (const id of pendingIds) {
-            const item = useUploadStore
-                .getState()
-                .files.find((file) => file.id === id)
-            if (!item) continue
-
-            let wavFile = item.wavFile
-            if (!wavFile) {
-                useUploadStore.getState().setConverting(id)
-                try {
-                    wavFile = await convertToWav(item.file, id)
-                    useUploadStore.getState().setConverted(id, wavFile)
-                } catch (error) {
-                    useUploadStore
-                        .getState()
-                        .setConversionError(
-                            id,
-                            error instanceof Error
-                                ? error.message
-                                : "Не удалось конвертировать файл"
-                        )
-                    continue
-                }
-            }
-
-            useUploadStore.getState().setUploading(id)
-            try {
-                const job = await uploadAudio(wavFile, options)
-                useUploadStore.getState().setUploaded(id, job)
-            } catch (error) {
-                useUploadStore
-                    .getState()
-                    .setConversionError(
-                        id,
-                        error instanceof Error
-                            ? error.message
-                            : "Не удалось отправить файл"
-                    )
-            }
-        }
+        for (const id of pendingIds) await processUploadItem(id, options)
     }
 
     function setOption(name: keyof AudioOptions, checked: boolean) {
