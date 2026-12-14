@@ -5,16 +5,25 @@ import { Breadcrumbs } from "@/components/breadcrumbs"
 import { PageHeading } from "@/components/page-heading"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { RecordingAnalysis } from "@/pages/recordings/recording-analysis"
 import {
     downloadAudioResult,
+    downloadAudioTranscript,
     getAudioAnalysis,
     getAudioDisplayName,
     getAudioFile,
     getAudioTranscript,
     type AudioAnalysis,
     type AudioTranscript,
+    type TranscriptExportFormat,
 } from "@/lib/audio-files"
 import type { AudioStatus } from "@/lib/upload-audio"
 
@@ -46,6 +55,7 @@ export function RecordingPage() {
         status: AudioStatus
         resultAvailable: boolean
         resultFilename: string | null
+        originalFilename: string
     } | null>(null)
     const [downloading, setDownloading] = useState(false)
     const [downloadError, setDownloadError] = useState<string | null>(null)
@@ -79,6 +89,7 @@ export function RecordingPage() {
                     status: file.status,
                     resultAvailable: file.resultAvailable,
                     resultFilename: file.resultFilename,
+                    originalFilename: file.originalFilename,
                 })
 
                 if (file.status === "FAILED") {
@@ -184,12 +195,20 @@ export function RecordingPage() {
         setVersion((current) => current + 1)
     }
 
-    async function handleDownload() {
+    async function handleDownload(format: "json" | TranscriptExportFormat) {
         if (!recordingId || downloading) return
         setDownloading(true)
         setDownloadError(null)
         try {
-            await downloadAudioResult(recordingId, fileInfo?.resultFilename)
+            if (format === "json") {
+                await downloadAudioResult(recordingId, fileInfo?.resultFilename)
+            } else {
+                await downloadAudioTranscript(
+                    recordingId,
+                    format,
+                    fileInfo?.originalFilename
+                )
+            }
         } catch (cause) {
             setDownloadError(
                 cause instanceof Error
@@ -215,14 +234,47 @@ export function RecordingPage() {
                 title={title}
                 action={
                     canDownload && (
-                        <Button
-                            type="button"
-                            size="sm"
-                            disabled={downloading}
-                            onClick={() => void handleDownload()}
+                        <Select
+                            value={null}
+                            onValueChange={(format) => {
+                                if (
+                                    format === "json" ||
+                                    format === "txt" ||
+                                    format === "srt" ||
+                                    format === "vtt"
+                                ) {
+                                    void handleDownload(format)
+                                }
+                            }}
                         >
-                            {downloading ? "Скачиваем..." : "Скачать результат"}
-                        </Button>
+                            <SelectTrigger
+                                size="sm"
+                                disabled={downloading}
+                                aria-label="Выбрать формат скачивания результата"
+                                className="border border-primary bg-primary px-4 text-xs font-semibold tracking-normal text-white data-placeholder:text-white hover:bg-primary/80 [&_svg]:text-white"
+                            >
+                                <SelectValue
+                                    className="text-white"
+                                    placeholder={
+                                        downloading
+                                            ? "Скачиваем..."
+                                            : "Скачать результат"
+                                    }
+                                />
+                            </SelectTrigger>
+                            <SelectContent alignItemWithTrigger={false}>
+                                {(["json", "txt", "srt", "vtt"] as const).map(
+                                    (format) => (
+                                        <SelectItem
+                                            key={format}
+                                            value={format}
+                                        >
+                                            {format.toUpperCase()}
+                                        </SelectItem>
+                                    )
+                                )}
+                            </SelectContent>
+                        </Select>
                     )
                 }
             />

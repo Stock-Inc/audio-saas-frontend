@@ -17,13 +17,18 @@ import {
     ContextMenuContent,
     ContextMenuItem,
     ContextMenuSeparator,
+    ContextMenuSub,
+    ContextMenuSubContent,
+    ContextMenuSubTrigger,
     ContextMenuTrigger,
 } from "@/components/ui/context-menu"
 import {
     downloadAudioResult,
+    downloadAudioTranscript,
     getAudioDisplayName,
     trashAudioFile,
     type AudioFile,
+    type TranscriptExportFormat,
 } from "@/lib/audio-files"
 
 export function AudioFileMenu({
@@ -69,11 +74,20 @@ export function AudioFileMenu({
         }
     }
 
-    async function handleDownload() {
+    async function handleDownload(format: "json" | TranscriptExportFormat) {
         if (downloading) return
         setDownloading(true)
+        setDownloadError(null)
         try {
-            await downloadAudioResult(file.id, file.resultFilename)
+            if (format === "json") {
+                await downloadAudioResult(file.id, file.resultFilename)
+            } else {
+                await downloadAudioTranscript(
+                    file.id,
+                    format,
+                    file.originalFilename
+                )
+            }
         } catch (cause) {
             setDownloadError(
                 cause instanceof Error
@@ -109,12 +123,27 @@ export function AudioFileMenu({
                     <ContextMenuItem onClick={() => setRenameOpen(true)}>
                         Переименовать
                     </ContextMenuItem>
-                    <ContextMenuItem
-                        disabled={!file.resultAvailable || downloading}
-                        onClick={() => void handleDownload()}
-                    >
-                        Скачать результат
-                    </ContextMenuItem>
+                    <ContextMenuSub>
+                        <ContextMenuSubTrigger
+                            disabled={!file.resultAvailable || downloading}
+                        >
+                            Скачать результат
+                        </ContextMenuSubTrigger>
+                        <ContextMenuSubContent>
+                            {(["json", "txt", "srt", "vtt"] as const).map(
+                                (format) => (
+                                    <ContextMenuItem
+                                        key={format}
+                                        onClick={() =>
+                                            void handleDownload(format)
+                                        }
+                                    >
+                                        {format.toUpperCase()}
+                                    </ContextMenuItem>
+                                )
+                            )}
+                        </ContextMenuSubContent>
+                    </ContextMenuSub>
                     <ContextMenuSeparator />
                     <ContextMenuItem
                         variant="destructive"

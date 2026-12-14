@@ -113,6 +113,37 @@ export function getAudioDisplayName(file: AudioFile): string {
     return file.title?.trim() || file.originalFilename
 }
 
+export type TranscriptExportFormat = "txt" | "srt" | "vtt"
+
+function saveDownload(
+    response: Response,
+    preferredName: string,
+    preferHeader = true
+) {
+    const disposition = response.headers.get("Content-Disposition")
+    const encodedName = disposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1]
+    let headerName: string | undefined
+    if (encodedName) {
+        try {
+            headerName = decodeURIComponent(encodedName)
+        } catch {
+            headerName = undefined
+        }
+    }
+    headerName ??= disposition?.match(/filename="?([^";]+)"?/i)?.[1]
+
+    return response.blob().then((blob) => {
+        const url = URL.createObjectURL(blob)
+        const link = document.createElement("a")
+        link.href = url
+        link.download = (preferHeader && headerName) || preferredName
+        document.body.append(link)
+        link.click()
+        link.remove()
+        window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    })
+}
+
 export async function downloadAudioResult(
     audioId: string,
     resultFilename?: string | null
@@ -140,20 +171,45 @@ export async function downloadAudioResult(
         )
     }
 
-    const disposition = response.headers.get("Content-Disposition")
-    const encodedName = disposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1]
-    const headerName = encodedName
-        ? decodeURIComponent(encodedName)
-        : disposition?.match(/filename="?([^";]+)"?/i)?.[1]
-    const filename = resultFilename || headerName || `result-${audioId}`
-    const url = URL.createObjectURL(await response.blob())
-    const link = document.createElement("a")
-    link.href = url
-    link.download = filename
-    document.body.append(link)
-    link.click()
-    link.remove()
-    window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    await saveDownload(
+        response,
+        resultFilename || `result-${audioId}.json`,
+        !resultFilename
+    )
+}
+
+export async function downloadAudioTranscript(
+    audioId: string,
+    format: TranscriptExportFormat,
+    originalFilename?: string
+): Promise<void> {
+    const backendUrl = import.meta.env.VITE_BACKEND_URL?.trim().replace(
+        /\/+$/,
+        ""
+    )
+    if (!backendUrl) throw new Error("Не задан адрес сервера")
+
+    const params = new URLSearchParams({ format })
+    const response = await fetch(
+        `${backendUrl}/api/v1/audio/${encodeURIComponent(audioId)}/transcript/export?${params}`,
+        { credentials: "include" }
+    )
+    if (!response.ok) {
+        const messages: Record<number, string> = {
+            400: "Некорректный формат или идентификатор файла",
+            401: "Для скачивания требуется авторизация",
+            404: "Транскрипт не найден",
+            409: "Транскрипт ещё не готов",
+        }
+        throw new Error(
+            messages[response.status] ??
+                `Не удалось скачать транскрипт (HTTP ${response.status})`
+        )
+    }
+
+    const baseName =
+        originalFilename?.replace(/\.[^.]+$/, "") || `transcript-${audioId}`
+    await saveDownload(response, `${baseName}.${format}`)
 }
 
 export interface TranscriptSegment {
