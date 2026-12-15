@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react"
+import { RiEdit2Line } from "@remixicon/react"
+import { useEffect, useState, type FormEvent } from "react"
 import { useLocation, useParams } from "react-router"
 
 import { Breadcrumbs } from "@/components/breadcrumbs"
@@ -14,6 +15,7 @@ import {
 } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { RecordingAnalysis } from "@/pages/recordings/recording-analysis"
+import { RecordingTranscript } from "@/pages/recordings/recording-transcript"
 import {
     downloadAudioResult,
     downloadAudioTranscript,
@@ -21,8 +23,10 @@ import {
     getAudioDisplayName,
     getAudioFile,
     getAudioTranscript,
+    updateAudioTranscript,
     type AudioAnalysis,
     type AudioTranscript,
+    type TranscriptCorrection,
     type TranscriptExportFormat,
 } from "@/lib/audio-files"
 import type { AudioStatus } from "@/lib/upload-audio"
@@ -31,17 +35,6 @@ const processingMessages: Partial<Record<AudioStatus, string>> = {
     RECEIVED: "Файл сохранён. Ожидаем начала обработки.",
     FORWARDED: "Задание принято. Обработка в процессе.",
     PROCESSING: "Идёт расшифровка и анализ записи.",
-}
-
-function formatTime(seconds: number) {
-    if (!Number.isFinite(seconds) || seconds < 0) return "00:00"
-    const whole = Math.floor(seconds)
-    const hours = Math.floor(whole / 3600)
-    const minutes = Math.floor((whole % 3600) / 60)
-    const rest = whole % 60
-    return hours > 0
-        ? `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(rest).padStart(2, "0")}`
-        : `${String(minutes).padStart(2, "0")}:${String(rest).padStart(2, "0")}`
 }
 
 export function RecordingPage() {
@@ -59,6 +52,9 @@ export function RecordingPage() {
     } | null>(null)
     const [downloading, setDownloading] = useState(false)
     const [downloadError, setDownloadError] = useState<string | null>(null)
+    const [editingId, setEditingId] = useState<string | null>(null)
+    const [savingTranscript, setSavingTranscript] = useState(false)
+    const [editError, setEditError] = useState<string | null>(null)
     const [response, setResponse] = useState<{
         id: string
         phase: "processing" | "ready" | "error"
@@ -175,7 +171,12 @@ export function RecordingPage() {
     const loading = response?.id !== recordingId
     const processing = !loading && response?.phase === "processing"
     const error = loading ? null : response?.error
-    const transcript = response?.phase === "ready" ? response.transcript : null
+    const transcript =
+        response?.id === recordingId && response.phase === "ready"
+            ? response.transcript
+            : null
+    const editing = editingId === recordingId && transcript !== null
+    const transcriptFormId = `transcript-edit-${recordingId ?? "unknown"}`
     const canDownload =
         fileInfo?.id === recordingId && fileInfo?.resultAvailable
     const showAnalysis =
@@ -190,9 +191,58 @@ export function RecordingPage() {
             : null
 
     function retry() {
+        setEditingId(null)
+        setEditError(null)
         setResponse(null)
         setAnalysisResponse(null)
         setVersion((current) => current + 1)
+    }
+
+    async function handleTranscriptSave(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault()
+        if (!recordingId || !transcript || savingTranscript) return
+
+        const id = recordingId
+        const formData = new FormData(event.currentTarget)
+        const segments: TranscriptCorrection[] = transcript.segments.map(
+            (segment) => ({
+                index: segment.index,
+                speaker: String(formData.get(`speaker:${segment.index}`) ?? ""),
+                text: String(formData.get(`text:${segment.index}`) ?? ""),
+            })
+        )
+
+        setSavingTranscript(true)
+        setEditError(null)
+        try {
+            await updateAudioTranscript(id, segments)
+            const corrections = new Map(
+                segments.map((segment) => [segment.index, segment])
+            )
+            setResponse((current) => {
+                if (current?.id !== id || !current.transcript) return current
+                return {
+                    ...current,
+                    transcript: {
+                        segments: current.transcript.segments.map(
+                            (segment) => ({
+                                ...segment,
+                                ...corrections.get(segment.index),
+                            })
+                        ),
+                    },
+                }
+            })
+            setEditingId((current) => (current === id ? null : current))
+        } catch (cause) {
+            setEditError(
+                cause instanceof Error
+                    ? cause.message
+                    : "Не удалось сохранить расшифровку"
+            )
+        } finally {
+            setSavingTranscript(false)
+        }
     }
 
     async function handleDownload(format: "json" | TranscriptExportFormat) {
@@ -251,7 +301,7 @@ export function RecordingPage() {
                                 size="sm"
                                 disabled={downloading}
                                 aria-label="Выбрать формат скачивания результата"
-                                className="border border-primary bg-primary px-4 text-xs font-semibold tracking-normal text-white data-placeholder:text-white hover:bg-primary/80 [&_svg]:text-white"
+                                className="border border-primary bg-primary px-4 text-xs font-semibold tracking-normal text-white hover:bg-primary/80 data-placeholder:text-white [&_svg]:text-white"
                             >
                                 <SelectValue
                                     className="text-white"
@@ -292,9 +342,61 @@ export function RecordingPage() {
                 <Card
                     className={`gap-3 border border-border/60 bg-card p-4 shadow-none ring-0 ${showAnalysis ? "h-[50vh] min-h-40 lg:h-full lg:min-h-0" : "min-h-40 flex-1"}`}
                 >
-                    <h2 className="shrink-0 font-serif text-base">
-                        Расшифровка и результаты ИИ
-                    </h2>
+                    <div className="flex shrink-0 items-center justify-between gap-3">
+                        <h2 className="font-serif text-base">
+                            Расшифровка и результаты ИИ
+                        </h2>
+                        {transcript &&
+                            transcript.segments.length > 0 &&
+                            (editing ? (
+                                <div className="flex items-center gap-1.5">
+                                    <Button
+                                        type="button"
+                                        size="xs"
+                                        variant="secondary"
+                                        disabled={savingTranscript}
+                                        onClick={() => {
+                                            setEditingId(null)
+                                            setEditError(null)
+                                        }}
+                                    >
+                                        Отмена
+                                    </Button>
+                                    <Button
+                                        type="submit"
+                                        form={transcriptFormId}
+                                        size="xs"
+                                        disabled={savingTranscript}
+                                    >
+                                        {savingTranscript
+                                            ? "Сохраняем..."
+                                            : "Сохранить"}
+                                    </Button>
+                                </div>
+                            ) : (
+                                <Button
+                                    type="button"
+                                    size="icon-xs"
+                                    variant="ghost"
+                                    aria-label="Редактировать расшифровку"
+                                    title="Редактировать расшифровку"
+                                    onClick={() => {
+                                        setEditingId(recordingId ?? null)
+                                        setEditError(null)
+                                    }}
+                                >
+                                    <RiEdit2Line className="size-4" />
+                                </Button>
+                            ))}
+                    </div>
+                    {editError && (
+                        <p
+                            role="alert"
+                            className="shrink-0 font-mono text-xs text-destructive"
+                        >
+                            {editError}
+                        </p>
+                    )}
                     <div className="app-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain">
                         {loading ? (
                             <div
@@ -348,24 +450,17 @@ export function RecordingPage() {
                             <p className="font-mono text-sm text-muted-foreground">
                                 В транскрипте пока нет реплик.
                             </p>
-                        ) : (
-                            <div className="space-y-3">
-                                {transcript?.segments.map((segment) => (
-                                    <div
-                                        key={`${segment.index}-${segment.id}`}
-                                        className="font-mono text-sm leading-relaxed"
-                                    >
-                                        <p className="text-primary">
-                                            {formatTime(segment.start)} /{" "}
-                                            {segment.speaker || "Спикер"}
-                                        </p>
-                                        <p className="mt-0.5 whitespace-pre-wrap">
-                                            {segment.text}
-                                        </p>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
+                        ) : transcript ? (
+                            <RecordingTranscript
+                                transcript={transcript}
+                                editing={editing}
+                                saving={savingTranscript}
+                                formId={transcriptFormId}
+                                onSubmit={(event) =>
+                                    void handleTranscriptSave(event)
+                                }
+                            />
+                        ) : null}
                     </div>
                 </Card>
                 {showAnalysis && (

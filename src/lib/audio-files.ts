@@ -225,6 +225,44 @@ export interface AudioTranscript {
     segments: TranscriptSegment[]
 }
 
+export type TranscriptCorrection = Pick<
+    TranscriptSegment,
+    "index" | "text" | "speaker"
+>
+
+export async function updateAudioTranscript(
+    audioId: string,
+    segments: TranscriptCorrection[]
+): Promise<void> {
+    const backendUrl = import.meta.env.VITE_BACKEND_URL?.trim().replace(
+        /\/+$/,
+        ""
+    )
+    if (!backendUrl) throw new Error("Не задан адрес сервера")
+
+    const response = await fetch(
+        `${backendUrl}/api/v1/audio/${encodeURIComponent(audioId)}/transcript`,
+        {
+            method: "PATCH",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ segments }),
+        }
+    )
+    if (!response.ok) {
+        const messages: Record<number, string> = {
+            400: "Некорректные данные расшифровки",
+            401: "Для изменения требуется авторизация",
+            404: "Файл недоступен",
+            409: "Расшифровку пока нельзя изменить",
+        }
+        throw new Error(
+            messages[response.status] ??
+                `Не удалось сохранить расшифровку (HTTP ${response.status})`
+        )
+    }
+}
+
 export interface AudioAnalysis {
     summary: string
     topics: string[]
