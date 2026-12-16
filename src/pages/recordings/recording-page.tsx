@@ -172,8 +172,8 @@ export function RecordingPage() {
     const processing = !loading && response?.phase === "processing"
     const error = loading ? null : response?.error
     const transcript =
-        response?.id === recordingId && response.phase === "ready"
-            ? response.transcript
+        response?.id === recordingId && response?.phase === "ready"
+            ? response?.transcript
             : null
     const editing = editingId === recordingId && transcript !== null
     const transcriptFormId = `transcript-edit-${recordingId ?? "unknown"}`

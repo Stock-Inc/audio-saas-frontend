@@ -61,6 +61,26 @@ export async function getTrashedAudioFiles(
     return entries
 }
 
+export async function clearAudioTrash(): Promise<void> {
+    const backendUrl = import.meta.env.VITE_BACKEND_URL?.trim().replace(
+        /\/+$/,
+        ""
+    )
+    if (!backendUrl) throw new Error("Не задан адрес сервера")
+
+    const response = await fetch(`${backendUrl}/api/v1/audio/trash`, {
+        method: "DELETE",
+        credentials: "include",
+    })
+    if (!response.ok) {
+        throw new Error(
+            response.status === 401
+                ? "Для очистки корзины требуется авторизация"
+                : `Не удалось очистить корзину (HTTP ${response.status})`
+        )
+    }
+}
+
 export async function trashAudioFile(audioId: string): Promise<void> {
     const backendUrl = import.meta.env.VITE_BACKEND_URL?.trim().replace(
         /\/+$/,

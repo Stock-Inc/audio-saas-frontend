@@ -3,9 +3,19 @@ import { useEffect, useState } from "react"
 import { Link } from "react-router"
 
 import { PageHeading } from "@/components/page-heading"
+import {
+    AlertDialog,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
+    clearAudioTrash,
     getAudioDisplayName,
     getTrashedAudioFiles,
     restoreAudioFile,
@@ -31,6 +41,9 @@ export function TrashPage() {
         {}
     )
     const [restoringId, setRestoringId] = useState<string | null>(null)
+    const [clearOpen, setClearOpen] = useState(false)
+    const [clearing, setClearing] = useState(false)
+    const [clearError, setClearError] = useState<string | null>(null)
     const [version, setVersion] = useState(0)
 
     useEffect(() => {
@@ -61,7 +74,7 @@ export function TrashPage() {
     }
 
     async function handleRestore(id: string) {
-        if (restoringId) return
+        if (restoringId || clearing) return
         setRestoringId(id)
         setRestoreErrors((current) => {
             const next = { ...current }
@@ -86,21 +99,55 @@ export function TrashPage() {
         }
     }
 
+    async function handleClear() {
+        if (clearing || restoringId || entries.length === 0) return
+        setClearing(true)
+        setClearError(null)
+        try {
+            await clearAudioTrash()
+            setEntries([])
+            setRestoreErrors({})
+            setClearOpen(false)
+        } catch (cause) {
+            setClearError(
+                cause instanceof Error
+                    ? cause.message
+                    : "Не удалось очистить корзину"
+            )
+        } finally {
+            setClearing(false)
+        }
+    }
+
     return (
         <div className="flex min-h-0 flex-1 flex-col">
             <PageHeading
                 title="Корзина"
                 action={
-                    <Link
-                        to="/recordings"
-                        className={buttonVariants({
-                            variant: "secondary",
-                            size: "xs",
-                            className: "tracking-normal normal-case",
-                        })}
-                    >
-                        К записям
-                    </Link>
+                    <div className="flex flex-wrap items-center gap-2">
+                        {!loading && !error && entries.length > 0 && (
+                            <Button
+                                type="button"
+                                variant="destructive"
+                                size="xs"
+                                disabled={restoringId !== null || clearing}
+                                onClick={() => setClearOpen(true)}
+                                className="tracking-normal normal-case"
+                            >
+                                Очистить корзину
+                            </Button>
+                        )}
+                        <Link
+                            to="/recordings"
+                            className={buttonVariants({
+                                variant: "secondary",
+                                size: "xs",
+                                className: "tracking-normal normal-case",
+                            })}
+                        >
+                            К записям
+                        </Link>
+                    </div>
                 }
             />
             <p className="mb-5 font-mono text-xs text-muted-foreground">
@@ -186,7 +233,7 @@ export function TrashPage() {
                                 type="button"
                                 size="xs"
                                 variant="secondary"
-                                disabled={restoringId !== null}
+                                disabled={restoringId !== null || clearing}
                                 onClick={() => void handleRestore(audio.id)}
                                 className="tracking-normal normal-case"
                             >
@@ -198,6 +245,45 @@ export function TrashPage() {
                     ))}
                 </ul>
             )}
+            <AlertDialog
+                open={clearOpen}
+                onOpenChange={(open) => {
+                    if (clearing) return
+                    setClearOpen(open)
+                    if (!open) setClearError(null)
+                }}
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Очистить корзину?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Все файлы в корзине будут удалены без возможности
+                            восстановления.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    {clearError && (
+                        <p
+                            role="alert"
+                            className="font-mono text-xs text-destructive"
+                        >
+                            {clearError}
+                        </p>
+                    )}
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={clearing}>
+                            Отмена
+                        </AlertDialogCancel>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            disabled={clearing}
+                            onClick={() => void handleClear()}
+                        >
+                            {clearing ? "Очищаем..." : "Очистить"}
+                        </Button>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     )
 }
