@@ -105,6 +105,28 @@ export async function trashAudioFile(audioId: string): Promise<void> {
     }
 }
 
+export async function trashAudioFiles(audioIds: string[]): Promise<void> {
+    const backendUrl = import.meta.env.VITE_BACKEND_URL?.trim().replace(
+        /\/+$/,
+        ""
+    )
+    if (!backendUrl) throw new Error("Не задан адрес сервера")
+
+    const response = await fetch(`${backendUrl}/api/v1/audio/trash`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ audioIds }),
+    })
+    if (!response.ok) {
+        throw new Error(
+            response.status === 401
+                ? "Для удаления требуется авторизация"
+                : `Не удалось переместить файлы в корзину (HTTP ${response.status})`
+        )
+    }
+}
+
 export async function restoreAudioFile(audioId: string): Promise<void> {
     const backendUrl = import.meta.env.VITE_BACKEND_URL?.trim().replace(
         /\/+$/,
@@ -636,5 +658,28 @@ export async function moveAudioToFolder(
     )
     if (!response.ok) {
         throw new Error(`Не удалось переместить файл (HTTP ${response.status})`)
+    }
+}
+
+export async function moveAudioFilesToFolder(
+    audioIds: string[],
+    folderId: string | null
+): Promise<void> {
+    const backendUrl = import.meta.env.VITE_BACKEND_URL?.trim().replace(
+        /\/+$/,
+        ""
+    )
+    if (!backendUrl) throw new Error("Не задан адрес сервера")
+
+    const response = await fetch(`${backendUrl}/api/v1/audio/folder`, {
+        method: "PUT",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ audioIds, folderId }),
+    })
+    if (!response.ok) {
+        throw new Error(
+            `Не удалось переместить файлы (HTTP ${response.status})`
+        )
     }
 }

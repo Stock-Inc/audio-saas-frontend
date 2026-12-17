@@ -37,12 +37,18 @@ export function AudioFileMenu({
     children,
     onRenamed,
     onDeleted,
+    selecting = false,
+    selected = false,
+    onSelect,
 }: {
     file: AudioFile
     className: string
     children: ReactNode
     onRenamed: (id: string, title: string) => void
     onDeleted: (id: string) => void
+    selecting?: boolean
+    selected?: boolean
+    onSelect?: (id: string) => void
 }) {
     const navigate = useNavigate()
     const [renameOpen, setRenameOpen] = useState(false)
@@ -108,7 +114,23 @@ export function AudioFileMenu({
                             to={to}
                             state={state}
                             draggable={false}
-                            aria-label={`Открыть ${name}`}
+                            role={selecting ? "button" : undefined}
+                            aria-pressed={selecting ? selected : undefined}
+                            aria-label={
+                                selecting
+                                    ? `${selected ? "Снять выделение" : "Выбрать"} ${name}`
+                                    : `Открыть ${name}`
+                            }
+                            onClick={(event) => {
+                                if (!selecting) return
+                                event.preventDefault()
+                                onSelect?.(file.id)
+                            }}
+                            onKeyDown={(event) => {
+                                if (!selecting || event.key !== " ") return
+                                event.preventDefault()
+                                onSelect?.(file.id)
+                            }}
                         />
                     }
                     draggable={false}
@@ -120,12 +142,18 @@ export function AudioFileMenu({
                     <ContextMenuItem onClick={() => navigate(to, { state })}>
                         Открыть
                     </ContextMenuItem>
+                    {onSelect && (
+                        <ContextMenuItem onClick={() => onSelect(file.id)}>
+                            {selected ? "Снять выделение" : "Выбрать"}
+                        </ContextMenuItem>
+                    )}
                     <ContextMenuItem onClick={() => setRenameOpen(true)}>
                         Переименовать
                     </ContextMenuItem>
                     <ContextMenuSub>
                         <ContextMenuSubTrigger
                             disabled={!file.resultAvailable || downloading}
+                            className="normal-case"
                         >
                             Скачать результат
                         </ContextMenuSubTrigger>

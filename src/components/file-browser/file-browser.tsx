@@ -9,7 +9,9 @@ import { Button } from "@/components/ui/button"
 import {
     getAudioFiles,
     getFolderChildren,
+    moveAudioFilesToFolder,
     moveAudioToFolder,
+    trashAudioFiles,
     type AudioFile,
     type Folder,
 } from "@/lib/audio-files"
@@ -37,6 +39,8 @@ export function FileBrowser({ folderId = null }: { folderId?: string | null }) {
     const [error, setError] = useState<string | null>(null)
     const [moveError, setMoveError] = useState<string | null>(null)
     const [moving, setMoving] = useState(false)
+    const [selecting, setSelecting] = useState(false)
+    const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
     const [version, setVersion] = useState(0)
 
     useEffect(() => {
@@ -49,6 +53,13 @@ export function FileBrowser({ folderId = null }: { folderId?: string | null }) {
                 if (controller.signal.aborted) return
                 setFolders(childFolders)
                 setFiles(childFiles)
+                const availableIds = new Set(childFiles.map((file) => file.id))
+                setSelectedIds(
+                    (current) =>
+                        new Set(
+                            [...current].filter((id) => availableIds.has(id))
+                        )
+                )
                 setError(null)
                 setLoading(false)
             })
@@ -71,6 +82,33 @@ export function FileBrowser({ folderId = null }: { folderId?: string | null }) {
         setVersion((current) => current + 1)
     }
 
+    function toggleSelection(id: string) {
+        if (moving) return
+        setSelecting(true)
+        setSelectedIds((current) => {
+            const next = new Set(current)
+            if (next.has(id)) next.delete(id)
+            else next.add(id)
+            return next
+        })
+    }
+
+    function cancelSelection() {
+        setSelecting(false)
+        setSelectedIds(new Set())
+    }
+
+    async function deleteSelected() {
+        const audioIds = [...selectedIds]
+        if (audioIds.length === 0) return
+        await trashAudioFiles(audioIds)
+        const deletedIds = new Set(audioIds)
+        setFiles((current) =>
+            current.filter((file) => !deletedIds.has(file.id))
+        )
+        cancelSelection()
+    }
+
     async function moveItem(item: DraggedItem, targetFolderId: string | null) {
         if (item.sourceFolderId === targetFolderId || moving) return
         if (item.kind === "folder") {
@@ -81,7 +119,12 @@ export function FileBrowser({ folderId = null }: { folderId?: string | null }) {
         setMoving(true)
         setMoveError(null)
         try {
-            await moveAudioToFolder(item.id, targetFolderId)
+            if (selecting && selectedIds.has(item.id)) {
+                await moveAudioFilesToFolder([...selectedIds], targetFolderId)
+                cancelSelection()
+            } else {
+                await moveAudioToFolder(item.id, targetFolderId)
+            }
             retry()
         } catch (cause) {
             setMoveError(
@@ -102,7 +145,18 @@ export function FileBrowser({ folderId = null }: { folderId?: string | null }) {
                 folderId={folderId}
                 onCreated={retry}
                 onMove={moveItem}
+                selecting={selecting}
+                selectedCount={selectedIds.size}
+                busy={moving}
+                onCancelSelection={cancelSelection}
+                onDeleteSelected={deleteSelected}
             />
+            {selecting && selectedIds.size > 0 && (
+                <p className="mb-3 font-mono text-xs text-muted-foreground">
+                    Чтобы переместить выбранные файлы, перетащите любой из
+                    них за ручку в папку.
+                </p>
+            )}
             {moveError && (
                 <p
                     role="alert"
@@ -145,13 +199,21 @@ export function FileBrowser({ folderId = null }: { folderId?: string | null }) {
                             )
                         )
                     }
-                    onDeleteAudio={(id) =>
+                    onDeleteAudio={(id) => {
                         setFiles((current) =>
                             current.filter((file) => file.id !== id)
                         )
-                    }
+                        setSelectedIds((current) => {
+                            const next = new Set(current)
+                            next.delete(id)
+                            return next
+                        })
+                    }}
                     currentFolderId={folderId}
                     onMove={moveItem}
+                    selecting={selecting}
+                    selectedIds={selectedIds}
+                    onSelect={toggleSelection}
                 />
             )}
         </div>

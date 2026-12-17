@@ -27,18 +27,24 @@ export function AudioRow({
     onRenamed,
     onDeleted,
     showDragHandle = true,
+    selecting = false,
+    selected = false,
+    onSelect,
 }: {
     file: AudioFile
     currentFolderId: string | null
     onRenamed: (id: string, title: string) => void
     onDeleted: (id: string) => void
     showDragHandle?: boolean
+    selecting?: boolean
+    selected?: boolean
+    onSelect?: (id: string) => void
 }) {
     const name = getAudioDisplayName(file)
 
     return (
         <div
-            className={`flex items-center gap-1 border border-border/60 bg-card pr-3 transition-colors hover:border-primary/50 hover:bg-muted/50 ${showDragHandle ? "pl-1" : "pl-3"}`}
+            className={`flex items-center gap-1 border pr-3 transition-colors ${selected ? "border-primary bg-primary/20 hover:bg-primary/25" : "border-border/60 bg-card hover:border-primary/50 hover:bg-muted/50"} ${showDragHandle ? "pl-1" : "pl-3"}`}
         >
             {showDragHandle && (
                 <DragHandle
@@ -55,14 +61,23 @@ export function AudioRow({
                 className="flex min-w-0 flex-1 items-center gap-3 py-3"
                 onRenamed={onRenamed}
                 onDeleted={onDeleted}
+                selecting={selecting}
+                selected={selected}
+                onSelect={onSelect}
             >
                 <RiFileMusicLine
-                    className="size-5 shrink-0 text-muted-foreground"
+                    className={`size-5 shrink-0 ${selected ? "text-primary" : "text-muted-foreground"}`}
                     aria-hidden="true"
                 />
                 <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm">{name}</p>
-                    <p className="font-mono text-xs text-muted-foreground">
+                    <p
+                        className={`truncate text-sm ${selected ? "text-[color:color-mix(in_srgb,var(--primary)_35%,var(--foreground))]" : ""}`}
+                    >
+                        {name}
+                    </p>
+                    <p
+                        className={`font-mono text-xs ${selected ? "text-foreground/80" : "text-muted-foreground"}`}
+                    >
                         {formatFileSize(file.sizeBytes)}
                     </p>
                     {file.status === "FAILED" && file.errorMessage && (
@@ -94,6 +109,9 @@ export function FileBrowserList({
     onDeleteAudio,
     currentFolderId,
     onMove,
+    selecting,
+    selectedIds,
+    onSelect,
 }: {
     folders: Folder[]
     files: AudioFile[]
@@ -104,6 +122,9 @@ export function FileBrowserList({
     onDeleteAudio: (id: string) => void
     currentFolderId: string | null
     onMove: (item: DraggedItem, targetFolderId: string | null) => Promise<void>
+    selecting: boolean
+    selectedIds: ReadonlySet<string>
+    onSelect: (id: string) => void
 }) {
     if (
         parentFolderId === undefined &&
@@ -163,6 +184,9 @@ export function FileBrowserList({
                                 currentFolderId={currentFolderId}
                                 onRenamed={onRenameAudio}
                                 onDeleted={onDeleteAudio}
+                                selecting={selecting}
+                                selected={selectedIds.has(file.id)}
+                                onSelect={onSelect}
                             />
                         ))}
                     </div>
