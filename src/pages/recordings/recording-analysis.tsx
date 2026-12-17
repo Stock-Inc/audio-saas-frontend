@@ -16,10 +16,10 @@ function AnalysisCard({
 }) {
     return (
         <Card
-            className={`min-h-28 gap-2 border border-border/60 bg-card p-3 shadow-none ring-0 lg:min-h-0 ${wide ? "sm:col-span-2" : ""}`}
+            className={`h-40 min-h-0 gap-2 border border-border/60 bg-card p-3 shadow-none ring-0 sm:h-44 lg:h-auto ${wide ? "sm:col-span-2" : ""}`}
         >
             <h2 className="shrink-0 text-base">{title}</h2>
-            <div className="app-scrollbar min-h-0 font-mono text-xs leading-relaxed break-words text-muted-foreground lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
+            <div className="app-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain font-mono text-xs leading-relaxed break-words text-muted-foreground">
                 {children}
             </div>
         </Card>
@@ -77,7 +77,7 @@ export function RecordingAnalysis({
     }
 
     return (
-        <div className="grid min-h-0 gap-2 sm:grid-cols-2 lg:h-full lg:grid-rows-3 lg:overflow-hidden">
+        <div className="grid min-h-0 auto-rows-min gap-2 sm:grid-cols-2 lg:h-full lg:grid-rows-3 lg:overflow-hidden">
             <AnalysisCard title="Краткое содержание">
                 {content(analysis?.summary?.trim() || empty)}
             </AnalysisCard>
