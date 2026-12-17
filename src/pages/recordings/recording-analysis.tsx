@@ -68,8 +68,9 @@ export function RecordingAnalysis({
         )
     }
 
-    const empty =
-        analysis === null ? "Обработка завершена без анализа." : "Не указано."
+    if (analysis === null) return null
+
+    const empty = "Не указано."
     const pending = analysis === undefined
 
     function content(children: ReactNode) {

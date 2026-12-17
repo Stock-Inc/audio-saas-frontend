@@ -179,8 +179,6 @@ export function RecordingPage() {
     const transcriptFormId = `transcript-edit-${recordingId ?? "unknown"}`
     const canDownload =
         fileInfo?.id === recordingId && fileInfo?.resultAvailable
-    const showAnalysis =
-        fileInfo?.id === recordingId && fileInfo?.status === "COMPLETED"
     const analysis =
         analysisResponse?.id === recordingId
             ? analysisResponse?.analysis
@@ -189,6 +187,10 @@ export function RecordingPage() {
         analysisResponse?.id === recordingId
             ? (analysisResponse?.error ?? null)
             : null
+    const showAnalysis =
+        fileInfo?.id === recordingId &&
+        fileInfo?.status === "COMPLETED" &&
+        (analysis !== null || analysisError !== null)
 
     function retry() {
         setEditingId(null)
