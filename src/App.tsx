@@ -5,7 +5,6 @@ import { AppLayout } from "@/components/layout/app-layout"
 import { HistoryPage } from "@/pages/history/history-page"
 import { OverviewPage } from "@/pages/overview/overview-page"
 import { FolderPage } from "@/pages/recordings/folder-page"
-import { ProcessingPage } from "@/pages/recordings/processing-page"
 import { RecordingPage } from "@/pages/recordings/recording-page"
 import { RecordingsPage } from "@/pages/recordings/recordings-page"
 import { TrashPage } from "@/pages/recordings/trash-page"
@@ -45,10 +44,6 @@ export function App() {
                         <Route
                             path="/upload"
                             element={<UploadPage />}
-                        />
-                        <Route
-                            path="/recordings/:recordingId/processing"
-                            element={<ProcessingPage />}
                         />
                         <Route
                             path="/recordings/:recordingId"
